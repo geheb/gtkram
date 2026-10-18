@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.Users;
 
 [Node("Benutzer anlegen", FromPage = typeof(IndexModel))]
-[Authorize(Roles = "manager,admin", Policy = Policies.TwoFactorAuth)]
+[Authorize(Roles = "MANAGER,ADMIN", Policy = Policies.TwoFactorAuth)]
 public sealed class CreateUserModel : PageModel
 {
     private readonly IMediator _mediator;

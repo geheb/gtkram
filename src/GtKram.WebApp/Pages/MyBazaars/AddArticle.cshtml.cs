@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.MyBazaars;
 
 [Node("Anlegen", FromPage = typeof(ArticlesModel))]
-[Authorize(Roles = "seller")]
+[Authorize(Roles = "SELLER")]
 public sealed class AddArticleModel : PageModel
 {
     private readonly IMediator _mediator;

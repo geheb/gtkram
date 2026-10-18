@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.MyBazaars;
 
 [Node("Artikel", FromPage = typeof(IndexModel))]
-[Authorize(Roles = "seller")]
+[Authorize(Roles = "SELLER")]
 public sealed class ArticlesModel : PageModel
 {
     private readonly TimeProvider _timeProvider;

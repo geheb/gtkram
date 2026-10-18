@@ -1,4 +1,3 @@
-using Dapper;
 using FluentMigrator.Runner;
 using GtKram.Infrastructure.Database;
 using GtKram.Infrastructure.Email;
@@ -26,6 +25,13 @@ internal sealed class HostedWorker : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await HandleMigration(stoppingToken);
+
+        await using (var scope = _serviceScopeFactory.CreateAsyncScope())
+        {
+            var migration = scope.ServiceProvider.GetRequiredService<SqliteMigration>();
+            await migration.Execute(stoppingToken);
+        }
+
         await HandleSuperUser();
 
         while (!stoppingToken.IsCancellationRequested)

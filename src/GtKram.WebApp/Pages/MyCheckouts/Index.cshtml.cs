@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.MyCheckouts;
 
 [Node("Meine Kasse", FromPage = typeof(Pages.IndexModel))]
-[Authorize(Roles = "checkout")]
+[Authorize(Roles = "CHECKOUT")]
 public sealed class IndexModel : PageModel
 {
     private readonly IMediator _mediator;

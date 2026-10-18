@@ -15,7 +15,7 @@ using System.Globalization;
 namespace GtKram.WebApp.Pages.MyCheckouts;
 
 [Node("Kassenartikel", FromPage = typeof(CheckoutModel))]
-[Authorize(Roles = "checkout")]
+[Authorize(Roles = "CHECKOUT")]
 public sealed class ArticlesModel : PageModel
 {
     private readonly TimeProvider _timeProvider;

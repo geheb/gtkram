@@ -5,13 +5,6 @@ namespace GtKram.Infrastructure.Database.Models;
 
 internal sealed class IdentityClaim : IEquatable<IdentityClaim>, IEquatable<Claim>
 {
-    public IdentityClaim(Claim claim)
-    {
-        ArgumentNullException.ThrowIfNull(claim);
-        Type = claim.Type;
-        Value = claim.Value;
-    }
-
     [JsonConstructor]
     public IdentityClaim(string type, string value)
     {

@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 namespace GtKram.WebApp.Pages.Plannings;
 
 [Node("Zeitplan anlegen", FromPage = typeof(SchedulesModel))]
-[Authorize(Roles = "manager,admin")]
+[Authorize(Roles = "MANAGER,ADMIN")]
 public sealed class AddScheduleModel : PageModel
 {
     private TimeProvider _timeProvider;

@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.MyCheckouts;
 
 [Node("Artikel anlegen", FromPage = typeof(ArticlesModel))]
-[Authorize(Roles = "checkout")]
+[Authorize(Roles = "CHECKOUT")]
 public sealed class ArticleAddModel : PageModel
 {
     private readonly TimeProvider _timeProvider;

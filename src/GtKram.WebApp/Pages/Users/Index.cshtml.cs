@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.Users;
 
 [Node("Benutzer", FromPage = typeof(Pages.IndexModel))]
-[Authorize(Roles = "manager,admin", Policy = Policies.TwoFactorAuth)]
+[Authorize(Roles = "MANAGER,ADMIN", Policy = Policies.TwoFactorAuth)]
 public sealed class IndexModel : PageModel
 {
     private readonly IMediator _mediator;

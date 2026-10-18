@@ -45,6 +45,7 @@ public static class ServiceExtensions
 
         services.AddScoped<IUserAuthenticator, UserAuthenticator>();
         services.AddScoped<IEmailService, EmailService>();
+        services.AddScoped<SqliteMigration>();
     }
 
     public static void AddPersistence(this IServiceCollection services, IConfiguration configuration)
@@ -190,7 +191,7 @@ public static class ServiceExtensions
 
     private sealed class Migrations : IVersionTableMetaData
     {
-        public string SchemaName => "db";
+        public string SchemaName => "distribution";
         public string TableName => "migrations";
         public string ColumnName => "Version";
         public string UniqueIndexName => "IX_migrations_Version";
@@ -199,6 +200,7 @@ public static class ServiceExtensions
         public bool OwnsSchema => true;
         public bool CreateWithPrimaryKey => false;
     }
+
     private sealed class JsonDocumentTypeHandler : SqlMapper.TypeHandler<JsonDocument>
     {
         public override void SetValue(IDbDataParameter parameter, JsonDocument? value)

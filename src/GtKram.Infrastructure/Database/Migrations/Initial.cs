@@ -175,5 +175,5 @@ public sealed class Initial : Migration
             .WithColumn(nameof(JsonEntity<>.Created)).AsDateTimeOffset()
             .WithColumn(nameof(JsonEntity<>.Updated)).AsDateTimeOffset().Nullable()
             .WithColumn(nameof(JsonEntity<>.Data)).AsCustom("jsonb").NotNullable()
-            .WithColumn(nameof(JsonEntity<>.Version)).AsInt32();
+            .WithColumn(nameof(JsonEntity<>.Version)).AsInt32().WithDefaultValue(1);
 }

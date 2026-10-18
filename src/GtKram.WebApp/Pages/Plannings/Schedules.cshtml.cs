@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.Plannings;
 
 [Node("Zeitpläne", FromPage = typeof(IndexModel))]
-[Authorize(Roles = "manager,admin")]
+[Authorize(Roles = "MANAGER,ADMIN")]
 public sealed class SchedulesModel : PageModel
 {
     private TimeProvider _timeProvider;

@@ -26,21 +26,18 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
     private const string _insertFields = $"""
         "{nameof(JsonEntity<>.Id)}",
         "{nameof(JsonEntity<>.Created)}",
-        "{nameof(JsonEntity<>.Version)}",
         "{nameof(JsonEntity<>.Data)}"
         """;
 
     private const string _insertParams = $"""
         @_{nameof(JsonEntity<>.Id)},
         @_{nameof(JsonEntity<>.Created)},
-        @_{nameof(JsonEntity<>.Version)},
         @_{nameof(JsonEntity<>.Data)}
         """;
 
     private const string _insertParamsWithoutData = $"""
         @_{nameof(JsonEntity<>.Id)},
-        @_{nameof(JsonEntity<>.Created)},
-        @_{nameof(JsonEntity<>.Version)}
+        @_{nameof(JsonEntity<>.Created)}
         """;
 
     private readonly TimeProvider _timeProvider;
@@ -79,7 +76,6 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         {
             [$"@_{nameof(JsonEntity<>.Id)}"] = id,
             [$"@_{nameof(JsonEntity<>.Created)}"] = entity.Created == default ? _timeProvider.GetUtcNow() : entity.Created,
-            [$"@_{nameof(JsonEntity<>.Version)}"] = 1,
             [$"@_{nameof(JsonEntity<>.Data)}"] = data
         };
 
@@ -110,7 +106,6 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         {
             values[$"@_{nameof(JsonEntity<>.Updated)}"] = _timeProvider.GetUtcNow();
         }
-        values[$"@_{nameof(JsonEntity<>.Version)}"] = entity.Version == default ? 1 : entity.Version;
         values[$"@_{nameof(JsonEntity<>.Data)}"] = data;
 
         var connection = _transaction?.Connection ?? await _dbContext.GetConnection(cancellationToken);
@@ -205,7 +200,6 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         {
             [$"@_{nameof(JsonEntity<>.Id)}"] = entity.Id,
             [$"@_{nameof(JsonEntity<>.Updated)}"] = _timeProvider.GetUtcNow(),
-            [$"@_{nameof(JsonEntity<>.Version)}"] = entity.Version,
             [$"@_{nameof(JsonEntity<>.Data)}"] = data
         };
 
@@ -274,7 +268,7 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
     private static string BuildUpdateTableQuery()
     {
         const string where = $""" 
-            "{nameof(JsonEntity<>.Id)}" = @_{nameof(JsonEntity<>.Id)} AND "{nameof(JsonEntity<>.Version)}" = @_{nameof(JsonEntity<>.Version)}
+            "{nameof(JsonEntity<>.Id)}" = @_{nameof(JsonEntity<>.Id)}
             """;
 
         return $"UPDATE {_table} SET {_setVersionUpdatedDataFields} WHERE {where};";

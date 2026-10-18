@@ -3,7 +3,6 @@ namespace GtKram.Infrastructure.Database.Repositories;
 using GtKram.Infrastructure.Database.Models;
 using Microsoft.AspNetCore.Identity;
 using System.Security.Claims;
-using System.Text.Json;
 
 internal sealed class IdentityUserStore :
     IUserClaimStore<Identity>,
@@ -21,6 +20,7 @@ internal sealed class IdentityUserStore :
 
     public IdentityUserStore(
         IdentityErrorDescriber identityErrorDescriber,
+        ILookupNormalizer lookupNormalizer,
         ISqlRepository<Identity, IdentityValues> repository)
     {
         _identityErrorDescriber = identityErrorDescriber;
@@ -33,7 +33,7 @@ internal sealed class IdentityUserStore :
 
     public Task AddClaimsAsync(Identity user, IEnumerable<Claim> claims, CancellationToken cancellationToken)
     {
-        foreach (var claim in claims.Select(c => new IdentityClaim(c)))
+        foreach (var claim in claims.Select(c => new IdentityClaim(c.Type, c.Value)))
         {
             if (user.Value.Claims.Contains(claim) == false)
             {
@@ -134,7 +134,7 @@ internal sealed class IdentityUserStore :
             return [];
         }
 
-        var identityClaim = new IdentityClaim(claim);
+        var identityClaim = new IdentityClaim(claim.Type, claim.Value);
 
         return [.. entities.Where(e => e.Value.Claims.Contains(identityClaim))];
     }
@@ -147,7 +147,7 @@ internal sealed class IdentityUserStore :
 
     public Task RemoveClaimsAsync(Identity user, IEnumerable<Claim> claims, CancellationToken cancellationToken)
     {
-        foreach (var claim in claims.Select(claim => new IdentityClaim(claim)))
+        foreach (var claim in claims.Select(claim => new IdentityClaim(claim.Type, claim.Value)))
         {
             user.Value.Claims.Remove(claim);
         }
@@ -156,9 +156,9 @@ internal sealed class IdentityUserStore :
 
     public Task ReplaceClaimAsync(Identity user, Claim claim, Claim newClaim, CancellationToken cancellationToken)
     {
-        var userClaim = new IdentityClaim(claim);
+        var userClaim = new IdentityClaim(claim.Type, claim.Value);
         user.Value.Claims.Remove(userClaim);
-        user.Value.Claims.Add(new IdentityClaim(newClaim));
+        user.Value.Claims.Add(new IdentityClaim(newClaim.Type, newClaim.Value));
         return Task.CompletedTask;
     }
 

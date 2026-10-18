@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.MyBazaars;
 
 [Node("Meine Kinderbasare", FromPage = typeof(Pages.IndexModel))]
-[Authorize(Roles = "seller")]
+[Authorize(Roles = "SELLER")]
 public sealed class IndexModel : PageModel
 {
     private readonly IMediator _mediator;

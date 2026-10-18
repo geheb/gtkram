@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.MyBazaars;
 
 [Node("Artikel bearbeiten", FromPage = typeof(ArticlesModel))]
-[Authorize(Roles = "seller")]
+[Authorize(Roles = "SELLER")]
 public sealed class EditArticleModel : PageModel
 {
     private readonly TimeProvider _timeProvider;

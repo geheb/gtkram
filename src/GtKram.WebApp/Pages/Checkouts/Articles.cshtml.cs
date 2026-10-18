@@ -13,7 +13,7 @@ using System.Globalization;
 namespace GtKram.WebApp.Pages.Checkouts;
 
 [Node("Arikel", FromPage = typeof(CheckoutModel))]
-[Authorize(Roles = "manager,admin")]
+[Authorize(Roles = "MANAGER,ADMIN")]
 public sealed class ArticlesModel : PageModel
 {
     private readonly TimeProvider _timeProvider;
