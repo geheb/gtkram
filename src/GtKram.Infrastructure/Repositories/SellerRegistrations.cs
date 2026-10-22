@@ -169,18 +169,50 @@ internal sealed class SellerRegistrations : ISellerRegistrations
         return [.. result];
     }
 
-    public async Task<ErrorOr<Success>> Update(Domain.Models.SellerRegistration model, CancellationToken cancellationToken)
+    public async Task<ErrorOr<Success>> UpdateIsAccepted(Guid id, bool isAccepted, CancellationToken cancellationToken)
     {
-        var entity = await _repository.SelectOne(model.Id, cancellationToken);
-        if (entity is null)
+        var values = new Dictionary<string, object?>
         {
-            return Domain.Errors.SellerRegistration.NotFound;
-        }
+            ["@id"] = id,
+            ["@is_accepted"] = isAccepted,
+        };
 
-        model.MapToEntity(entity, _lookupNormalizer);
-        var result = await _repository.Update(entity, cancellationToken);
+        const string query = $$"""
+            UPDATE $table 
+            SET $data_field = jsonb_set(
+                $data_field,
+                '{{{nameof(SellerRegistrationValues.IsAccepted)}}}',
+                to_jsonb(@is_accepted)
+            ), $set_version_updated
+            WHERE $id_field = @id
+            RETURNING 1
+            """;
 
-        return result ? Result.Success : Domain.Errors.Internal.ConflictData;
+        var result = await _repository.ExecuteScalar(query, values, cancellationToken);
+        return result is not null ? Result.Success : Domain.Errors.SellerRegistration.NotFound;
+    }
+
+    public async Task<ErrorOr<Success>> UpdateSellerId(Guid id, Guid sellerId, CancellationToken cancellationToken)
+    {
+        var values = new Dictionary<string, object?>
+        {
+            ["@id"] = id,
+            ["@seller_id"] = sellerId,
+        };
+
+        const string query = $$"""
+            UPDATE $table 
+            SET $data_field = jsonb_set(
+                $data_field,
+                '{{{nameof(SellerRegistrationValues.SellerId)}}}',
+                to_jsonb(@seller_id)
+            ), $set_version_updated
+            WHERE $id_field = @id
+            RETURNING 1
+            """;
+
+        var result = await _repository.ExecuteScalar(query, values, cancellationToken);
+        return result is not null ? Result.Success : Domain.Errors.SellerRegistration.NotFound;
     }
 
     public async Task<ErrorOr<Success>> Delete(Guid id, CancellationToken cancellationToken)

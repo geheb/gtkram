@@ -61,7 +61,7 @@ public static class ServiceExtensions
                 .WithVersionTable(new Migrations())
                 .ScanIn(typeof(Database.Migrations.Initial).Assembly).For.Migrations());
 
-        services.AddScoped<PostgresDbContext>();
+        services.AddScoped<ISqlContext, PostgresDbContext>();
 
         services.AddScoped(typeof(Database.Repositories.ISqlRepository<,>), typeof(Database.Repositories.SqlRepository<,>));
         services.AddScoped<EmailQueues>();

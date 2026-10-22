@@ -1,7 +1,6 @@
 using ErrorOr;
 using GtKram.Application.Services;
 using GtKram.Application.UseCases.User.Commands;
-using GtKram.Application.UseCases.User.Extensions;
 using GtKram.Application.UseCases.User.Queries;
 using GtKram.Domain.Repositories;
 using Mediator;
@@ -16,21 +15,17 @@ internal sealed class UserHandler :
     ICommandHandler<UpdateUserCommand, ErrorOr<Success>>,
     ICommandHandler<RemoveUserCommand, ErrorOr<Success>>
 {
-    private readonly IdentityErrorDescriber _errorDescriber;
-    private readonly IMediator _mediator;
+    private readonly UserService _userService;
     private readonly IUsers _users;
-    private readonly IEmailValidator _emailValidatorService;
 
     public UserHandler(
         IdentityErrorDescriber errorDescriber,
-        IMediator mediator,
+        UserService userService,
         IUsers users, 
         IEmailValidator emailValidatorService)
     {
-        _errorDescriber = errorDescriber;
-        _mediator = mediator;
+        _userService = userService;
         _users = users;
-        _emailValidatorService = emailValidatorService;
     }
 
     public async ValueTask<Domain.Models.User[]> Handle(GetAllUsersQuery query, CancellationToken cancellationToken)
@@ -45,27 +40,8 @@ internal sealed class UserHandler :
         return result;
     }
 
-    public async ValueTask<ErrorOr<Guid>> Handle(CreateUserCommand command, CancellationToken cancellationToken)
-    {
-        if (!await _emailValidatorService.Validate(command.Email, cancellationToken))
-        {
-            return _errorDescriber.InvalidEmail(command.Email).ToError();
-        }
-        
-        var idResult = await _users.Create(command.Name, command.Email, command.Roles, cancellationToken);
-        if (idResult.IsError)
-        {
-            return idResult;
-        }
-
-        var result = await _mediator.Send(new SendConfirmRegistrationCommand(idResult.Value, command.CallbackUrl), cancellationToken);
-        if (result.IsError)
-        {
-            return result.Errors;
-        }
-
-        return idResult;
-    }
+    public ValueTask<ErrorOr<Guid>> Handle(CreateUserCommand command, CancellationToken cancellationToken) =>
+        _userService.Create(command, cancellationToken);
 
     public async ValueTask<ErrorOr<Success>> Handle(UpdateUserCommand command, CancellationToken cancellationToken)
     {

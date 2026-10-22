@@ -261,18 +261,4 @@ internal sealed class Checkouts : ICheckouts
         var result = await _repository.ExecuteScalar(query, values, cancellationToken);
         return result is not null ? Result.Success : Domain.Errors.Checkout.DeleteArticleFailed;
     }
-
-    public async Task<ErrorOr<Success>> Update(Domain.Models.Checkout model, CancellationToken cancellationToken)
-    {
-        var entity = await _repository.SelectOne(model.Id, cancellationToken);
-        if (entity is null)
-        {
-            return Domain.Errors.Checkout.NotFound;
-        }
-
-        model.MapToEntity(entity);
-        var result = await _repository.Update(entity, cancellationToken);
-
-        return result ? Result.Success : Domain.Errors.Internal.ConflictData;
-    }
 }

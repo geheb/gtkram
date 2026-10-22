@@ -12,7 +12,8 @@ public interface ISellerRegistrations
     Task<SellerRegistration[]> GetAllByAccepted(CancellationToken cancellationToken);
     Task<SellerRegistration[]> GetByEventId(Guid id, CancellationToken cancellationToken);
     Task<SellerRegistration[]> GetBySellerId(Guid[] ids, CancellationToken cancellationToken);
-    Task<ErrorOr<Success>> Update(SellerRegistration model, CancellationToken cancellationToken);
+    Task<ErrorOr<Success>> UpdateIsAccepted(Guid id, bool isAccepted, CancellationToken cancellationToken);
+    Task<ErrorOr<Success>> UpdateSellerId(Guid id, Guid sellerId, CancellationToken cancellationToken);
     Task<ErrorOr<Success>> Delete(Guid id, CancellationToken cancellationToken);
     Task<ErrorOr<int>> GetCountByEventId(Guid id, CancellationToken cancellationToken);
     Task<ErrorOr<SellerRegistration>> FindByEventIdAndEmail(Guid eventId, string email, CancellationToken cancellationToken);

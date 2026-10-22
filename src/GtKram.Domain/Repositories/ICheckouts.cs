@@ -16,6 +16,5 @@ public interface ICheckouts
     Task<ErrorOr<Success>> DeleteArticle(Guid id, Guid articleId, CancellationToken cancellationToken);
     Task<ErrorOr<Success>> SetCompleted(Guid id, CancellationToken cancellationToken);
     Task<ErrorOr<Success>> Delete(Guid id, CancellationToken cancellationToken);
-    Task<ErrorOr<Success>> Update(Checkout model, CancellationToken cancellationToken);
     Task<bool> HasArticle(Guid eventId, Guid articleId, CancellationToken cancellationToken);
 }

@@ -12,7 +12,7 @@ public interface IArticles
     Task<Article[]> GetBySellerId(Guid[] ids, CancellationToken cancellationToken);
     Task<ErrorOr<int>> GetCountBySellerId(Guid id, CancellationToken cancellationToken);
     Task<ErrorOr<Article>> Find(Guid id, CancellationToken cancellationToken);
-    Task<ErrorOr<Success>> Update(Article model, CancellationToken cancellationToken);
+    Task<ErrorOr<Success>> Update(Guid id, string name, string size, decimal price, CancellationToken cancellationToken);
     Task<ErrorOr<Success>> Delete(Guid id, CancellationToken cancellationToken);
     Task<ErrorOr<Article>> FindBySellerIdAndLabelNumber(Guid sellerId, int labelNumber, CancellationToken cancellationToken);
 }

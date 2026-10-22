@@ -16,6 +16,7 @@ public sealed class PlanningHandlerTests
     private ServiceFixture _fixture = null!;
     private TimeProvider _mockTimeProvider = null!;
     private CancellationToken _cancellationToken;
+    private record Context(Planning[] Plannings, Event Event);
 
     public PlanningHandlerTests(TestContext context)
     {
@@ -69,10 +70,10 @@ public sealed class PlanningHandlerTests
     {
         await using var scope = _fixture.CreateScope();
 
-        var plannings = await CreatePlannings(scope);
+        var context = await CreatePlannings(scope);
 
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
-        var result = await sut.Send(new GetPlanningsQuery(plannings[0].EventId), _cancellationToken);
+        var result = await sut.Send(new GetPlanningsQuery(context.Plannings[0].EventId), _cancellationToken);
         result.Length.ShouldBe(2);
     }
 
@@ -81,11 +82,11 @@ public sealed class PlanningHandlerTests
     {
         await using var scope = _fixture.CreateScope();
 
-        var plannings = await CreatePlannings(scope);
-        plannings[0].From = new TimeOnly(8, 0);
+        var context = await CreatePlannings(scope);
+        context.Plannings[0].From = new TimeOnly(8, 0);
 
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
-        var result = await sut.Send(new UpdatePlanningCommand(plannings[0]), _cancellationToken);
+        var result = await sut.Send(new UpdatePlanningCommand(context.Plannings[0]), _cancellationToken);
         result.IsError.ShouldBeFalse();
     }
 
@@ -94,14 +95,14 @@ public sealed class PlanningHandlerTests
     {
         await using var scope = _fixture.CreateScope();
 
-        var plannings = await CreatePlannings(scope);
+        var context = await CreatePlannings(scope);
 
-        _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddDays(3));
+        _mockTimeProvider.GetUtcNow().Returns(context.Event.End.AddDays(1).AddSeconds(1));
         
-        plannings[0].From = new TimeOnly(8, 0);
+        context.Plannings[0].From = new TimeOnly(8, 0);
 
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
-        var result = await sut.Send(new UpdatePlanningCommand(plannings[0]), _cancellationToken);
+        var result = await sut.Send(new UpdatePlanningCommand(context.Plannings[0]), _cancellationToken);
         result.IsError.ShouldBeTrue();
         result.FirstError.ShouldBe(Domain.Errors.Event.Expired);
     }
@@ -111,26 +112,27 @@ public sealed class PlanningHandlerTests
     {
         await using var scope = _fixture.CreateScope();
 
-        var plannings = await CreatePlannings(scope);
+        var context = await CreatePlannings(scope);
 
-        plannings[0].From = new TimeOnly(18, 0);
+        context.Plannings[0].From = new TimeOnly(18, 0);
 
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
-        var result = await sut.Send(new UpdatePlanningCommand(plannings[0]), _cancellationToken);
+        var result = await sut.Send(new UpdatePlanningCommand(context.Plannings[0]), _cancellationToken);
         result.IsError.ShouldBeTrue();
         result.FirstError.ShouldBe(Domain.Errors.Planning.ValidationFromBeforeToFailed);
     }
 
-    private async Task<Planning[]> CreatePlannings(AsyncServiceScope scope)
+    private async Task<Context> CreatePlannings(AsyncServiceScope scope)
     {
         var eventRepo = scope.ServiceProvider.GetRequiredService<IEvents>();
-        var eventId = (await eventRepo.Create(TestData.CreateEvent(_mockTimeProvider.GetUtcNow()), _cancellationToken)).Value;
+        var @event = TestData.CreateEvent(_mockTimeProvider.GetUtcNow());
+        @event.Id = (await eventRepo.Create(@event, _cancellationToken)).Value;
 
         var planningsRepo = scope.ServiceProvider.GetRequiredService<IPlannings>();
 
         var planning = new Planning
         {
-            EventId = eventId,
+            EventId = @event.Id,
             Name = "planning 1",
             Date = _mockTimeProvider.GetUtcNow(),
             From = new TimeOnly(9, 0),
@@ -141,7 +143,7 @@ public sealed class PlanningHandlerTests
 
         planning = new Planning
         {
-            EventId = eventId,
+            EventId = @event.Id,
             Name = "planning 2",
             Date = _mockTimeProvider.GetUtcNow(),
             From = new TimeOnly(12, 0),
@@ -150,7 +152,9 @@ public sealed class PlanningHandlerTests
 
         await planningsRepo.Create(planning, _cancellationToken);
 
-        return await planningsRepo.GetAll(_cancellationToken);
+        var plannings = await planningsRepo.GetAll(_cancellationToken);
+
+        return new(plannings, @event);
     }
 
 }

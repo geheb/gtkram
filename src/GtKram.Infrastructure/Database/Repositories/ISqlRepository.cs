@@ -1,5 +1,4 @@
 using GtKram.Infrastructure.Database.Models;
-using System.Data.Common;
 
 namespace GtKram.Infrastructure.Database.Repositories;
 
@@ -8,7 +7,6 @@ internal interface ISqlRepository<TEntity, TValue>
     where TValue : new()
 {
     string Table { get; }
-    Task<IRepoTransaction> BeginTransaction(CancellationToken cancellationToken);
     Task<Guid> Insert(TEntity entity, CancellationToken cancellationToken);
     Task<object?> ExecuteScalar(TEntity entity, string sql, Dictionary<string, object?> values, CancellationToken cancellationToken);
     Task<object?> ExecuteScalar(string sql, Dictionary<string, object?> values, CancellationToken cancellationToken);

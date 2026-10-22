@@ -68,16 +68,6 @@ internal sealed class CheckoutHandler :
             return new CheckoutWithTotalsAndEvent([], @event.Value);
         }
 
-        Dictionary<Guid, Article> articlesById = [];
-        {
-            var ids = checkouts.SelectMany(c => c.ArticleIds).ToArray();
-            if (ids.Length > 0)
-            {
-                var articles = await _articles.GetById(ids, cancellationToken);
-                articlesById = articles.ToDictionary(a => a.Id);
-            }
-        }
-
         Dictionary<Guid, string> usersNameById;
         {
             var users = await _users.GetAll(cancellationToken);
@@ -88,10 +78,9 @@ internal sealed class CheckoutHandler :
 
         foreach (var checkout in checkouts)
         {
-            var total = checkout.ArticleIds.Sum(id => articlesById[id].Price);
             var articleCount = checkout.ArticleIds.Count;
 
-            result.Add(new(checkout, usersNameById[checkout.IdentityId], articleCount, total));
+            result.Add(new(checkout, usersNameById[checkout.IdentityId], articleCount, checkout.Total));
         }
 
         return new CheckoutWithTotalsAndEvent([.. result.OrderByDescending(r => r.Checkout.Created)], @event.Value);
@@ -380,26 +369,12 @@ internal sealed class CheckoutHandler :
             return user.Errors;
         }
 
-        Dictionary<Guid, Article> articlesById = [];
-        if (checkouts.Any(c => c.ArticleIds.Count > 0))
-        {
-            var ids = checkouts.SelectMany(c => c.ArticleIds).ToArray();
-            var articles = await _articles.GetById(ids, cancellationToken);
-            articlesById = articles.ToDictionary(a => a.Id);
-        }
-
         var result = new List<CheckoutWithTotals>();
 
         foreach (var checkout in checkouts)
         {
             var articleCount = checkout.ArticleIds.Count;
-            decimal total = 0;
-            if (articleCount > 0)
-            {
-                total = checkout.ArticleIds.Sum(id => articlesById[id].Price);
-            }
-
-            result.Add(new(checkout, user.Value.Name, articleCount, total));
+            result.Add(new(checkout, user.Value.Name, articleCount, checkout.Total));
         }
 
         return new CheckoutWithTotalsAndEvent([.. result.OrderByDescending(r => r.Checkout.Created)], @event.Value);

@@ -21,6 +21,7 @@ public sealed class CheckoutHandlerTests
     private const string _mockUserManager = "bar@foo.baz";
     private ServiceFixture _fixture = null!;
     private TimeProvider _mockTimeProvider = null!;
+    private record Context(Seller Seller, SellerRegistration Registration, Event Event);
 
     private CancellationToken _cancellationToken;
 
@@ -41,6 +42,10 @@ public sealed class CheckoutHandlerTests
         var mockEmailValidatorService = Substitute.For<IEmailValidator>();
         mockEmailValidatorService.Validate(Arg.Any<string>(), _cancellationToken).Returns(true);
         _fixture.Services.AddScoped(_ => mockEmailValidatorService);
+
+        var mockUserAuth = Substitute.For<IUserAuthenticator>();
+        mockUserAuth.CreateConfirmRegistrationToken(Arg.Any<Guid>(), _cancellationToken).Returns(Guid.NewGuid().ToString());
+        _fixture.Services.AddScoped(_ => mockUserAuth);
 
         _fixture.Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new AppSettings() { HeaderTitle = "Header", Organizer = "Organizer", PublicUrl = "https://localhost", Title = "Title", RegisterRulesUrl = "https://localhost" }));
         _fixture.Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new ConfirmEmailDataProtectionTokenProviderOptions()));
@@ -372,7 +377,7 @@ public sealed class CheckoutHandlerTests
         var context = await CreateEventAndSeller(scope);
         await CanCreateCheckout(scope, context);
 
-        _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddDays(3));
+        _mockTimeProvider.GetUtcNow().Returns(context.Event.End.AddDays(1).AddSeconds(1));
 
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
         var command = new CreateCheckoutByUserCommand(context.Seller.IdentityId, context.Seller.EventId);
@@ -401,7 +406,7 @@ public sealed class CheckoutHandlerTests
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope, _mockUserManager);
 
-        _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddDays(3));
+        _mockTimeProvider.GetUtcNow().Returns(context.Event.End.AddDays(1).AddSeconds(1));
 
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
         var command = new CreateCheckoutByUserCommand(context.Seller.IdentityId, context.Seller.EventId);
@@ -522,7 +527,7 @@ public sealed class CheckoutHandlerTests
         var checkouts = await checkoutRepo.GetByEventId(context.Seller.EventId, _cancellationToken);
         checkouts.ShouldNotBeEmpty();
 
-        _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddDays(3));
+        _mockTimeProvider.GetUtcNow().Returns(context.Event.End.AddDays(1).AddSeconds(1));
 
         var command = new CancelCheckoutByUserCommand(context.Seller.IdentityId, checkoutId);
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
@@ -631,7 +636,7 @@ public sealed class CheckoutHandlerTests
         var checkouts = await checkoutRepo.GetByEventId(context.Seller.EventId, _cancellationToken);
         checkouts.ShouldNotBeEmpty();
 
-        _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddDays(3));
+        _mockTimeProvider.GetUtcNow().Returns(context.Event.End.AddDays(1).AddSeconds(1));
 
         var command = new CancelCheckoutCommand(checkoutId);
         var result = await sut.Send(command, _cancellationToken);
@@ -686,7 +691,7 @@ public sealed class CheckoutHandlerTests
         var checkoutRepo = scope.ServiceProvider.GetRequiredService<ICheckouts>();
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
 
-        _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddDays(3));
+        _mockTimeProvider.GetUtcNow().Returns(context.Event.End.AddDays(1).AddSeconds(1));
 
         var command = new CompleteCheckoutCommand(checkoutId);
         var result = await sut.Send(command, _cancellationToken);
@@ -996,7 +1001,7 @@ public sealed class CheckoutHandlerTests
         var checkout = await checkoutRepo.Find(checkoutId, _cancellationToken);
         checkout.Value.ArticleIds.Count.ShouldBe(3);
 
-        _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddDays(3));
+        _mockTimeProvider.GetUtcNow().Returns(context.Event.End.AddDays(1).AddSeconds(1));
 
         var command = new DeleteCheckoutArticleCommand(checkoutId, articles[1].Id);
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
@@ -1018,7 +1023,7 @@ public sealed class CheckoutHandlerTests
         var checkout = await checkoutRepo.Find(checkoutId, _cancellationToken);
         checkout.Value.ArticleIds.Count.ShouldBe(3);
 
-        _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddDays(3));
+        _mockTimeProvider.GetUtcNow().Returns(context.Event.End.AddDays(1).AddSeconds(1));
 
         var command = new DeleteCheckoutArticleByUserCommand(context.Seller.IdentityId, checkoutId, articles[2].Id);
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
@@ -1049,10 +1054,12 @@ public sealed class CheckoutHandlerTests
         result.Errors.Any(e => e == Domain.Errors.Checkout.StatusCompleted).ShouldBeTrue();
     }
 
-    private async Task<(Domain.Models.Seller Seller, SellerRegistration Registration)> CreateEventAndSeller(IServiceScope scope, string email = _mockUserSeller)
+    private async Task<Context> CreateEventAndSeller(IServiceScope scope, string email = _mockUserSeller)
     {
         var eventRepo = scope.ServiceProvider.GetRequiredService<IEvents>();
-        var eventId = (await eventRepo.Create(TestData.CreateEvent(_mockTimeProvider.GetUtcNow()), _cancellationToken)).Value;
+        var @event = TestData.CreateEvent(_mockTimeProvider.GetUtcNow());
+        var eventId = (await eventRepo.Create(@event, _cancellationToken)).Value;
+        @event.Id = eventId;
 
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
         var reg = new SellerRegistration { EventId = eventId, Name = "name", Phone = "12345", Email = email };
@@ -1073,11 +1080,10 @@ public sealed class CheckoutHandlerTests
         var seller = await sellerRepo.Find(sellerReg.Value.SellerId!.Value, _cancellationToken);
         seller.IsError.ShouldBeFalse();
         
-        seller.Value.MaxArticleCount = 3;
-        result = await sellerRepo.Update(seller.Value, _cancellationToken);
+        result = await sellerRepo.Update(seller.Value.Id, seller.Value.SellerNumber, (int)seller.Value.Role, 3, seller.Value.CanCheckout, _cancellationToken);
         result.IsError.ShouldBeFalse();
 
-        return (seller.Value, sellerReg.Value);
+        return new(seller.Value, sellerReg.Value, @event);
     }
 
     private async Task<Article[]> CreateSellerArticles(IServiceScope scope, Domain.Models.Seller seller, int count = 3)
@@ -1094,12 +1100,12 @@ public sealed class CheckoutHandlerTests
         return await sellerArticleRepo.GetBySellerId(seller.Id, _cancellationToken);
     }
 
-    private async Task CanCreateCheckout(IServiceScope scope, (Domain.Models.Seller seller, SellerRegistration registration) context)
+    private async Task CanCreateCheckout(IServiceScope scope, Context context)
     {
-        var seller = context.seller;
+        var seller = context.Seller;
         seller.CanCheckout = true;
         var handler = scope.ServiceProvider.GetRequiredService<IMediator>();
-        var command = new UpdateSellerCommand(context.registration.Id, seller.SellerNumber, seller.Role, seller.CanCheckout, null);
+        var command = new UpdateSellerCommand(context.Registration.Id, seller.SellerNumber, seller.Role, seller.CanCheckout, null);
         var result = await handler.Send(command, _cancellationToken);
         result.IsError.ShouldBeFalse();
     }

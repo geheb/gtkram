@@ -33,10 +33,10 @@ internal sealed class SellerHandler :
 {
     private readonly TimeProvider _timeProvider;
     private readonly IdentityErrorDescriber _errorDescriber;
-    private readonly IMediator _mediator;
+    private readonly UserService _userService;
     private readonly IUsers _users;
     private readonly IEmailService _emailService;
-    private readonly IEmailValidator _emailValidatorService;
+    private readonly IEmailValidator _emailValidator;
     private readonly ISellerRegistrations _sellerRegistrations;
     private readonly ISellers _sellers;
     private readonly IArticles _articles;
@@ -46,10 +46,10 @@ internal sealed class SellerHandler :
     public SellerHandler(
         TimeProvider timeProvider,
         IdentityErrorDescriber errorDescriber,
-        IMediator mediator,
+        UserService userService,
         IUsers users,
         IEmailService emailService,
-        IEmailValidator emailValidatorService,
+        IEmailValidator emailValidator,
         ISellerRegistrations sellerRegistrations,
         ISellers sellers,
         IArticles articles,
@@ -58,10 +58,10 @@ internal sealed class SellerHandler :
     {
         _timeProvider = timeProvider;
         _errorDescriber = errorDescriber;
-        _mediator = mediator;
+        _userService = userService;
         _users = users;
         _emailService = emailService;
-        _emailValidatorService = emailValidatorService;
+        _emailValidator = emailValidator;
         _sellerRegistrations = sellerRegistrations;
         _sellers = sellers;
         _articles = articles;
@@ -158,7 +158,7 @@ internal sealed class SellerHandler :
             }
         }
 
-        var isValid = await _emailValidatorService.Validate(command.Registration.Email, cancellationToken);
+        var isValid = await _emailValidator.Validate(command.Registration.Email, cancellationToken);
         if (!isValid)
         {
             return _errorDescriber.InvalidEmail(command.Registration.Email).ToError();
@@ -169,23 +169,6 @@ internal sealed class SellerHandler :
         {
             return Domain.Errors.SellerRegistration.LimitExceeded;
         }
-        /*
-        var seller = await _sellerRegistrations.Find(result.Value, cancellationToken);
-        if (seller.IsError)
-        {
-            return seller.Errors;
-        }
-
-        // seller already registered, update only
-        if (seller.Value.Updated.HasValue)
-        {
-            seller.Value.Name = command.Registration.Name;
-            seller.Value.Phone = command.Registration.Phone;
-            seller.Value.ClothingType = command.Registration.ClothingType;
-            seller.Value.PreferredType = command.Registration.PreferredType;
-
-            return await _sellerRegistrations.Update(seller.Value, cancellationToken);
-        }*/
 
         return Result.Success;
     }
@@ -208,15 +191,13 @@ internal sealed class SellerHandler :
         {
             return Domain.Errors.Internal.InvalidData;
         }
-        seller.Value.SellerNumber = command.SellerNumber;
-        seller.Value.Role = command.Role;
-        seller.Value.MaxArticleCount = 
+
+        var maxArticleCount = 
             command.MaxArticleCount > 0 
             ? command.MaxArticleCount.Value
             : command.Role.GetMaxArticleCount();
-        seller.Value.CanCheckout = command.CanCheckout;
 
-        var result = await _sellers.Update(seller.Value, cancellationToken);
+        var result = await _sellers.Update(seller.Value.Id, command.SellerNumber, (int)command.Role, maxArticleCount, command.CanCheckout, cancellationToken);
         if (result.IsError)
         {
             return result;
@@ -287,7 +268,7 @@ internal sealed class SellerHandler :
             }
             else
             {
-                var userResult = await _mediator.Send(new CreateUserCommand(
+                var userResult = await _userService.Create(new CreateUserCommand(
                     registration.Value.Name, registration.Value.Email, [UserRoleType.Seller], command.ConfirmUserCallbackUrl),
                     cancellationToken);
 
@@ -313,15 +294,17 @@ internal sealed class SellerHandler :
                 return sellerResult.Errors;
             }
 
-            registration.Value.SellerId = sellerResult.Value;
+            var regResult = await _sellerRegistrations.UpdateSellerId(registration.Value.Id, sellerResult.Value, cancellationToken);
+            if (regResult.IsError)
+            {
+                return sellerResult.Errors;
+            }
         }
-
-        registration.Value.IsAccepted = true;
             
-        var regResult = await _sellerRegistrations.Update(registration.Value, cancellationToken);
-        if (regResult.IsError)
+        var acceptResult = await _sellerRegistrations.UpdateIsAccepted(registration.Value.Id, true, cancellationToken);
+        if (acceptResult.IsError)
         {
-            return regResult;
+            return acceptResult;
         }
 
         var result = await _emailService.EnqueueAcceptSeller(
@@ -353,9 +336,7 @@ internal sealed class SellerHandler :
             return Domain.Errors.Event.Expired;
         }
 
-        registration.Value.IsAccepted = false;
-
-        var regResult = await _sellerRegistrations.Update(registration.Value, cancellationToken);
+        var regResult = await _sellerRegistrations.UpdateIsAccepted(registration.Value.Id, false, cancellationToken);
         if (regResult.IsError)
         {
             return regResult;
@@ -673,11 +654,7 @@ internal sealed class SellerHandler :
             return Domain.Errors.SellerArticle.EditFailedDueToBooked;
         }
 
-        article.Value.Name = command.Name;
-        article.Value.Size = command.Size;
-        article.Value.Price = command.Price;
-
-        return await _articles.Update(article.Value, cancellationToken);
+        return await _articles.Update(article.Value.Id, command.Name, command.Size, command.Price, cancellationToken);
     }
 
     public async ValueTask<ErrorOr<Success>> Handle(DeleteArticleByUserCommand command, CancellationToken cancellationToken)

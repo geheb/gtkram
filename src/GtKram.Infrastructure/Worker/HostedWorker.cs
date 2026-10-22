@@ -1,4 +1,5 @@
 using FluentMigrator.Runner;
+using GtKram.Application.Services;
 using GtKram.Infrastructure.Database;
 using GtKram.Infrastructure.Email;
 using GtKram.Infrastructure.Repositories;
@@ -46,7 +47,7 @@ internal sealed class HostedWorker : BackgroundService
     {
         await using var scope = _serviceScopeFactory.CreateAsyncScope();
 
-        var dbContext = scope.ServiceProvider.GetRequiredService<PostgresDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ISqlContext>();
         var connection = await dbContext.GetConnection(cancellationToken);
 
         var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();

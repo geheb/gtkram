@@ -1,6 +1,6 @@
 using Dapper;
+using GtKram.Application.Services;
 using GtKram.Infrastructure.Database.Models;
-using System.Data.Common;
 using System.Reflection;
 using System.Text.Json;
 
@@ -41,8 +41,7 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         """;
 
     private readonly TimeProvider _timeProvider;
-    private readonly PostgresDbContext _dbContext;
-    internal DbTransaction? _transaction;
+    private readonly ISqlContext _dbContext;
 
     public string Table => _table;
 
@@ -54,16 +53,10 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
 
     public SqlRepository(
         TimeProvider timeProvider,
-        PostgresDbContext dbContext)
+        ISqlContext dbContext)
     {
         _timeProvider = timeProvider;
         _dbContext = dbContext;
-    }
-
-    public async Task<IRepoTransaction> BeginTransaction(CancellationToken cancellationToken)
-    {
-        _transaction = await _dbContext.BeginTransaction(cancellationToken);
-        return new RepoTransaction(this);
     }
 
     public async Task<Guid> Insert(TEntity entity, CancellationToken cancellationToken)
@@ -81,8 +74,8 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
 
         var query = BuildInsertTableQuery();
 
-        var connection = _transaction?.Connection ?? await _dbContext.GetConnection(cancellationToken);
-        await connection.ExecuteAsync(query, values, _transaction);
+        var connection = await _dbContext.GetConnection(cancellationToken);
+        await connection.ExecuteAsync(query, values, _dbContext.Transaction);
 
         return id;
     }
@@ -108,8 +101,8 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         }
         values[$"@_{nameof(JsonEntity<>.Data)}"] = data;
 
-        var connection = _transaction?.Connection ?? await _dbContext.GetConnection(cancellationToken);
-        var result = await connection.ExecuteScalarAsync(query, values, _transaction);
+        var connection = await _dbContext.GetConnection(cancellationToken);
+        var result = await connection.ExecuteScalarAsync(query, values, _dbContext.Transaction);
 
         return result;
     }
@@ -123,27 +116,27 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
 
         var query = BuildQuery(sql);
 
-        var connection = _transaction?.Connection ?? await _dbContext.GetConnection(cancellationToken);
-        var result = await connection.ExecuteScalarAsync(query, values, _transaction);
+        var connection = await _dbContext.GetConnection(cancellationToken);
+        var result = await connection.ExecuteScalarAsync(query, values, _dbContext.Transaction);
 
         return result;
     }
 
     public async Task<int> Delete(Guid id, CancellationToken cancellationToken)
     {
-        var connection = _transaction?.Connection ?? await _dbContext.GetConnection(cancellationToken);
+        var connection = await _dbContext.GetConnection(cancellationToken);
 
         var query = $"""DELETE FROM {_table} WHERE "{nameof(JsonEntity<>.Id)}"=@id""";
 
-        return await connection.ExecuteAsync(query, new { id }, _transaction);
+        return await connection.ExecuteAsync(query, new { id }, _dbContext.Transaction);
     }
 
     public async Task<TEntity?> SelectOne(Guid id, CancellationToken cancellationToken)
     {
-        var connection = _transaction?.Connection ?? await _dbContext.GetConnection(cancellationToken);
+        var connection = await _dbContext.GetConnection(cancellationToken);
 
         var query = BuildSelectTableQuery(0, $""" "{nameof(JsonEntity<>.Id)}"=@id """);
-        var entity = await connection.QueryFirstOrDefaultAsync<TEntity>(query, new { id }, _transaction);
+        var entity = await connection.QueryFirstOrDefaultAsync<TEntity>(query, new { id }, _dbContext.Transaction);
 
         return entity is null ? null : Deserialize(entity);
     }
@@ -152,14 +145,14 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
     {
         if (ids.Count == 0) throw new ArgumentException(nameof(ids));
 
-        var connection = _transaction?.Connection ?? await _dbContext.GetConnection(cancellationToken);
+        var connection = await _dbContext.GetConnection(cancellationToken);
         var result = new List<TEntity>(ids.Count);
 
         var query = BuildSelectTableQuery(0, $""" ("{nameof(JsonEntity<>.Id)}")::uuid = ANY(@ids) """);
 
         foreach (var chunk in ids.Chunk(100))
         {
-            var entities = await connection.QueryAsync<TEntity>(query, new { ids = chunk }, _transaction);
+            var entities = await connection.QueryAsync<TEntity>(query, new { ids = chunk }, _dbContext.Transaction);
             result.AddRange(entities.Select(Deserialize));
         }
 
@@ -168,10 +161,10 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
 
     public async Task<TEntity[]> SelectAll(CancellationToken cancellationToken)
     {
-        var connection = _transaction?.Connection ?? await _dbContext.GetConnection(cancellationToken);
+        var connection = await _dbContext.GetConnection(cancellationToken);
 
         var query = BuildSelectTableQuery(0, null);
-        var entities = await connection.QueryAsync<TEntity>(query, _transaction);
+        var entities = await connection.QueryAsync<TEntity>(query, _dbContext.Transaction);
 
         return [.. entities.Select(Deserialize)];
     }
@@ -182,17 +175,17 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         object? whereValues,
         CancellationToken cancellationToken)
     {
-        var connection = _transaction?.Connection ?? await _dbContext.GetConnection(cancellationToken);
+        var connection = await _dbContext.GetConnection(cancellationToken);
 
         var sql = BuildSelectTableQuery(limit, BuildQuery(whereCondition));
 
-        var entities = await connection.QueryAsync<TEntity>(sql, whereValues, _transaction);
+        var entities = await connection.QueryAsync<TEntity>(sql, whereValues, _dbContext.Transaction);
         return [.. entities.Select(Deserialize)];
     }
 
     public async Task<bool> Update(TEntity entity, CancellationToken cancellationToken)
     {
-        var connection = _transaction?.Connection ?? await _dbContext.GetConnection(cancellationToken);
+        var connection = await _dbContext.GetConnection(cancellationToken);
 
         using var data = JsonSerializer.SerializeToDocument(entity.Value);
 
@@ -205,7 +198,7 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
 
         var query = BuildUpdateTableQuery();
 
-        var affectedRows = await connection.ExecuteAsync(query, values, _transaction);
+        var affectedRows = await connection.ExecuteAsync(query, values, _dbContext.Transaction);
         if (affectedRows == 0)
         {
             return false;
@@ -219,11 +212,11 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         object? whereValues,
         CancellationToken cancellationToken)
     {
-        var connection = _transaction?.Connection ?? await _dbContext.GetConnection(cancellationToken);
+        var connection = await _dbContext.GetConnection(cancellationToken);
 
         var sql = BuildCountTableQuery(BuildQuery(whereCondition));
 
-        return await connection.ExecuteScalarAsync<int?>(sql, whereValues, _transaction) ?? default;
+        return await connection.ExecuteScalarAsync<int?>(sql, whereValues, _dbContext.Transaction) ?? default;
     }
 
     private static string BuildQuery(string sql) =>
@@ -304,27 +297,5 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         }
 
         return $"SELECT COUNT(*) FROM {_table} WHERE {where};";
-    }
-
-    private readonly struct RepoTransaction : IRepoTransaction
-    {
-        private readonly SqlRepository<TEntity, TValue> _repository;
-
-        public RepoTransaction(SqlRepository<TEntity, TValue> repository) =>
-            _repository = repository;
-
-        public Task Commit(CancellationToken cancellationToken) =>
-            _repository._transaction!.CommitAsync(cancellationToken);
-
-        public async ValueTask DisposeAsync()
-        {
-            if (_repository._transaction is null)
-            {
-                return;
-            }
-            var transaction = _repository._transaction!;
-            _repository._transaction = null;
-            await transaction.DisposeAsync();
-        }
     }
 }

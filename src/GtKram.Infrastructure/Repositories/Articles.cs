@@ -38,11 +38,7 @@ internal sealed class Articles : IArticles
 
         var entity = model.MapToEntity(new());
 
-        await using var trans = await _repository.BeginTransaction(cancellationToken);
-
         await _repository.ExecuteScalar(entity, query, values, cancellationToken);
-
-        await trans.Commit(cancellationToken);
 
         return Result.Success;
     }
@@ -73,8 +69,6 @@ internal sealed class Articles : IArticles
             );
             """;
 
-        await using var trans = await _repository.BeginTransaction(cancellationToken);
-
         foreach (var model in models)
         {
             var entity = model.MapToEntity(new());
@@ -82,8 +76,6 @@ internal sealed class Articles : IArticles
 
             await _repository.ExecuteScalar(entity, query, values, cancellationToken);
         }
-
-        await trans.Commit(cancellationToken);
 
         return Result.Success;
 
@@ -124,11 +116,7 @@ internal sealed class Articles : IArticles
                 ($data_field->>'{{nameof(ArticleValues.LabelNumber)}}')::int > label_number;
             """;
 
-        await using var trans = await _repository.BeginTransaction(cancellationToken);
-
         await _repository.ExecuteScalar(query, values, cancellationToken);
-
-        await trans.Commit(cancellationToken);
 
         return Result.Success;
 
@@ -222,17 +210,28 @@ internal sealed class Articles : IArticles
         return  count;
     }
 
-    public async Task<ErrorOr<Success>> Update(Domain.Models.Article model, CancellationToken cancellationToken)
+    public async Task<ErrorOr<Success>> Update(Guid id, string name, string size, decimal price, CancellationToken cancellationToken)
     {
-        var entity = await _repository.SelectOne(model.Id, cancellationToken);
-        if (entity is null)
+        var values = new Dictionary<string, object?>
         {
-            return Domain.Errors.SellerArticle.NotFound;
-        }
+            ["@id"] = id,
+            ["@name"] = name,
+            ["@size"] = size,
+            ["@price"] = price,
+        };
 
-        model.MapToEntity(entity);
-        var result = await _repository.Update(entity, cancellationToken);
+        const string query = $$"""
+            UPDATE $table 
+            SET $data_field = $data_field || jsonb_build_object(
+                '{{nameof(ArticleValues.Name)}}', @name,
+                '{{nameof(ArticleValues.Size)}}', @size,
+                '{{nameof(ArticleValues.Price)}}', @price
+            ), $set_version_updated
+            WHERE $id_field = @id
+            RETURNING 1
+            """;
 
-        return result ? Result.Success : Domain.Errors.Internal.ConflictData;
+        var result = await _repository.ExecuteScalar(query, values, cancellationToken);
+        return result is not null ? Result.Success : Domain.Errors.SellerArticle.NotFound;
     }
 }

@@ -1,4 +1,5 @@
 using FluentMigrator.Runner;
+using GtKram.Application.Services;
 using GtKram.Infrastructure;
 using GtKram.Infrastructure.Database;
 using GtKram.Infrastructure.Database.Repositories;

@@ -28,8 +28,6 @@ internal sealed class Sellers : ISellers
         entity.Id = Guid.CreateVersion7();
         entity.Value.IdentityId = model.IdentityId;
 
-        await using var trans = await _repository.BeginTransaction(cancellationToken);
-
         if (model.SellerNumber == 0)
         {
             // assign next value
@@ -73,8 +71,6 @@ internal sealed class Sellers : ISellers
 
             await _repository.ExecuteScalar(entity, query, values, cancellationToken);
         }
-
-        await trans.Commit(cancellationToken);
 
         return entity.Id;
     }
@@ -140,9 +136,9 @@ internal sealed class Sellers : ISellers
         return entity.MapToDomain(new());
     }
 
-    public async Task<ErrorOr<Success>> Update(Domain.Models.Seller model, CancellationToken cancellationToken)
+    public async Task<ErrorOr<Success>> Update(Guid id, int sellerNumber, int role, int maxArticleCount, bool canCheckout, CancellationToken cancellationToken)
     {
-        var entity = await _repository.SelectOne(model.Id, cancellationToken);
+        var entity = await _repository.SelectOne(id, cancellationToken);
         if (entity is null)
         {
             return Domain.Errors.Seller.NotFound;
@@ -150,9 +146,9 @@ internal sealed class Sellers : ISellers
 
         var values = new Dictionary<string, object?>
         {
-            ["@event_id"] = model.EventId,
-            ["@key"] = BitConverter.ToInt64(model.EventId.ToByteArray(), 8),
-            ["@new_number"] = model.SellerNumber,
+            ["@event_id"] = entity.Value.EventId,
+            ["@key"] = BitConverter.ToInt64(entity.Value.EventId.ToByteArray(), 8),
+            ["@new_number"] = sellerNumber,
             ["@old_number"] = entity.Value.SellerNumber
         };
 
@@ -184,13 +180,12 @@ internal sealed class Sellers : ISellers
             $update_table_query
             """;
 
-        model.MapToEntity(entity);
-
-        await using var trans = await _repository.BeginTransaction(cancellationToken);
+        entity.Value.SellerNumber = sellerNumber;
+        entity.Value.Role = role;
+        entity.Value.MaxArticleCount = maxArticleCount;
+        entity.Value.CanCheckout = canCheckout;
 
         await _repository.ExecuteScalar(entity, query, values, cancellationToken);
-
-        await trans.Commit(cancellationToken);
 
         return Result.Success;
     }
