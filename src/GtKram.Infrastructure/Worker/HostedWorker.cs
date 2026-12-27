@@ -6,7 +6,6 @@ using GtKram.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using System.Net.Mail;
 
 namespace GtKram.Infrastructure.Worker;
 
@@ -78,13 +77,14 @@ internal sealed class HostedWorker : BackgroundService
         {
             try
             {
-                Attachment? attachment = null;
-                if (model.AttachmentBlob?.Length > 0)
-                {
-                    attachment = new(new MemoryStream(model.AttachmentBlob), model.AttachmentName, model.AttachmentMimeType);
-                }
-
-                await smtpDispatcher.Send(model.Recipient, model.Subject, model.Body, attachment);
+                await smtpDispatcher.Send(
+                    model.Recipient,
+                    model.Subject,
+                    model.Body,
+                    model.AttachmentBlob,
+                    model.AttachmentName,
+                    model.AttachmentMimeType,
+                    cancellationToken);
 
                 var result = await emailQueueRepository.UpdateSent(model.Id, cancellationToken);
                 if (result.IsError)
@@ -94,7 +94,11 @@ internal sealed class HostedWorker : BackgroundService
                         string.Join(",", result.Errors.Select(e => $"{e.Code}:{e.Description}")));
                 }
             }
-            catch (SmtpException ex)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
             {
                 _logger.LogError(ex, "Emailversand {Id} fehlgeschlagen.", model.Id);
             }

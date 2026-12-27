@@ -36,7 +36,7 @@ void ConfigureApp(WebApplicationBuilder builder)
     services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        options.ForwardLimit = 1; // only localhost
+        options.ForwardLimit = 1;
     });
 
     services.AddSingleton<NodeGeneratorService>();

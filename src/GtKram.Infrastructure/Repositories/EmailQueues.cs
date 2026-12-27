@@ -60,8 +60,13 @@ internal sealed class EmailQueues
             ["@id"] = id
         };
 
-        const string query = $"""
-            UPDATE $table SET $data_field->>'{nameof(EmailQueueValues.Sent)}' = @sent 
+        const string query = $$"""
+            UPDATE $table 
+            SET $data_field = jsonb_set(
+                $data_field,
+                '{{{nameof(EmailQueueValues.Sent)}}}',
+                to_jsonb(@sent)
+            ), $set_version_updated
             WHERE $id_field = @id
             RETURNING 1
             """;

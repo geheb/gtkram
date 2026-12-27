@@ -1,10 +1,9 @@
 namespace GtKram.Infrastructure.Email;
 
+using MailKit;
+using MailKit.Net.Smtp;
 using Microsoft.Extensions.Options;
-using System.Net;
-using System.Net.Mail;
-using System.Text;
-using System.Threading.Tasks;
+using MimeKit;
 
 internal sealed class SmtpDispatcher
 {
@@ -15,29 +14,59 @@ internal sealed class SmtpDispatcher
         _connectionOptions = options.Value;
     }
 
-    public async Task Send(string email, string subject, string htmlMessage, Attachment? attachment = null)
+    public async Task Send(
+        string recipient,
+        string subject,
+        string htmlMessage,
+        byte[]? attachmentBlob,
+        string? attachmentName,
+        string? attachmentMimeType,
+        CancellationToken cancellationToken)
     {
-        var from = new MailAddress(_connectionOptions.SenderEmail, _connectionOptions.SenderName);
-        var to = new MailAddress(email);
-
-        using var message = new MailMessage(from, to);
+        using var message = new MimeMessage();
+        message.From.Add(new MailboxAddress(_connectionOptions.SenderName, _connectionOptions.SenderEmail));
+        message.To.Add(MailboxAddress.Parse(recipient));
         message.Subject = subject;
-        message.Body = htmlMessage;
-        message.IsBodyHtml = true;
-        message.BodyEncoding = Encoding.UTF8;
-        if (attachment is not null)
+
+        var bodyBuilder = new BodyBuilder
         {
-            message.Attachments.Add(attachment);
+            HtmlBody = htmlMessage
+        };
+
+        if (attachmentBlob is { Length: > 0 })
+        {
+            var contentType = string.IsNullOrWhiteSpace(attachmentMimeType)
+                ? new ContentType("application", "octet-stream")
+                : ContentType.Parse(attachmentMimeType);
+
+            bodyBuilder.Attachments.Add(
+                string.IsNullOrWhiteSpace(attachmentName) ? "attachment" : attachmentName,
+                attachmentBlob,
+                contentType);
         }
 
-        using var client = new SmtpClient(_connectionOptions.Server, _connectionOptions.Port);
+        message.Body = bodyBuilder.ToMessageBody();
+
+        using var client = new SmtpClient
+        {
+            Timeout = _connectionOptions.Timeout
+        };
+
+        await client.ConnectAsync(
+            _connectionOptions.Server,
+            _connectionOptions.Port,
+            _connectionOptions.SecureSocketOptions,
+            cancellationToken);
+
         if (!string.IsNullOrEmpty(_connectionOptions.LoginName))
         {
-            client.UseDefaultCredentials = false;
-            client.EnableSsl = true; // only Explicit SSL supported
-            client.Credentials = new NetworkCredential(_connectionOptions.LoginName, _connectionOptions.LoginPassword);
+            await client.AuthenticateAsync(
+                _connectionOptions.LoginName,
+                _connectionOptions.LoginPassword,
+                cancellationToken);
         }
 
-        await client.SendMailAsync(message);
+        await client.SendAsync(message, cancellationToken);
+        await client.DisconnectAsync(true, cancellationToken);
     }
 }

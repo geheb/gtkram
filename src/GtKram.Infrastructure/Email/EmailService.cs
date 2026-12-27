@@ -5,6 +5,7 @@ using GtKram.Application.Services;
 using GtKram.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using System.Net;
 using System.Text;
 
 namespace GtKram.Infrastructure.Email;
@@ -34,13 +35,14 @@ internal sealed class EmailService : IEmailService
     {
         var dc = new GermanDateTimeConverter();
 
+        var title = "E-Mail-Adresse ändern";
         var templateModel = new
         {
-            title = "E-Mail-Adresse ändern",
-            name = user.Name.Split(' ')[0],
-            link = callbackUrl,
+            title = WebUtility.HtmlEncode(title),
+            name = WebUtility.HtmlEncode(user.Name.Split(' ')[0]),
+            link = WebUtility.HtmlEncode(callbackUrl),
             timeout = dc.Format(_changeEmailOrPasswordTimeout),
-            signature = _appSettings.Organizer
+            signature = WebUtility.HtmlEncode(_appSettings.Organizer)
         };
 
         var message = await _templateRenderer.Render("ChangeEmail.html", templateModel);
@@ -48,7 +50,7 @@ internal sealed class EmailService : IEmailService
         var model = new Domain.Models.EmailQueue
         {
             Recipient = user.Email,
-            Subject = templateModel.title,
+            Subject = title,
             Body = message
         };
 
@@ -59,13 +61,14 @@ internal sealed class EmailService : IEmailService
     {
         var dc = new GermanDateTimeConverter();
 
+        var title = "Registrierung bestätigen";
         var templateModel = new
         {
-            title = "Registrierung bestätigen",
-            name = user.Name.Split(' ')[0],
-            link = callbackUrl,
+            title = WebUtility.HtmlEncode(title),
+            name = WebUtility.HtmlEncode(user.Name.Split(' ')[0]),
+            link = WebUtility.HtmlEncode(callbackUrl),
             timeout = dc.Format(_confirmEmailTimeout),
-            signature = _appSettings.Organizer
+            signature = WebUtility.HtmlEncode(_appSettings.Organizer)
         };
 
         var message = await _templateRenderer.Render("ConfirmRegistration.html", templateModel);
@@ -73,7 +76,7 @@ internal sealed class EmailService : IEmailService
         var model = new Domain.Models.EmailQueue
         {
             Recipient = user.Email,
-            Subject = templateModel.title,
+            Subject = title,
             Body = message
         };
 
@@ -84,13 +87,14 @@ internal sealed class EmailService : IEmailService
     {
         var dc = new GermanDateTimeConverter();
 
+        var title = "Passwort zurücksetzen";
         var templateModel = new
         {
-            title = "Passwort zurücksetzen",
-            name = user.Name.Split(' ')[0],
-            link = callbackUrl,
+            title = WebUtility.HtmlEncode(title),
+            name = WebUtility.HtmlEncode(user.Name.Split(' ')[0]),
+            link = WebUtility.HtmlEncode(callbackUrl),
             timeout = dc.Format(_changeEmailOrPasswordTimeout),
-            signature = _appSettings.Organizer
+            signature = WebUtility.HtmlEncode(_appSettings.Organizer)
         };
 
         var message = await _templateRenderer.Render("ResetPassword.html", templateModel);
@@ -98,7 +102,7 @@ internal sealed class EmailService : IEmailService
         var model = new Domain.Models.EmailQueue
         {
             Recipient = user.Email,
-            Subject = templateModel.title,
+            Subject = title,
             Body = message
         };
 
@@ -112,16 +116,17 @@ internal sealed class EmailService : IEmailService
         var pickUpEnd = @event.PickUpLabelsEnd ?? @event.Start;
         var dc = new GermanDateTimeConverter();
 
+        var title = $"Registrierung zum {@event.Name}";
         var templateModel = new
         {
-            title = $"Registrierung zum {@event.Name}",
-            name = name.Split(' ')[0],
-            eventname = @event.Name,
+            title = WebUtility.HtmlEncode(title),
+            name = WebUtility.HtmlEncode(name.Split(' ')[0]),
+            eventname = WebUtility.HtmlEncode(@event.Name),
             date = dc.FormatFull(@event.Start, @event.End),
-            address = @event.Address,
+            address = WebUtility.HtmlEncode(@event.Address),
             editenddate = dc.FormatFull(editEndDate, editEndDate),
-            appurl = _appSettings.PublicUrl,
-            signature = _appSettings.Organizer,
+            appurl = WebUtility.HtmlEncode(_appSettings.PublicUrl),
+            signature = WebUtility.HtmlEncode(_appSettings.Organizer),
             pickupdate = dc.FormatFull(pickUpStart, pickUpEnd),
         };
 
@@ -131,7 +136,7 @@ internal sealed class EmailService : IEmailService
         var model = new Domain.Models.EmailQueue
         {
             Recipient = email,
-            Subject = templateModel.title,
+            Subject = title,
             Body = message,
             AttachmentBlob = Encoding.UTF8.GetBytes(calendarEvent),
             AttachmentName = "event.ics",
@@ -145,14 +150,15 @@ internal sealed class EmailService : IEmailService
     {
         var dc = new GermanDateTimeConverter();
 
+        var title = $"Registrierung zum {@event.Name}";
         var templateModel = new
         {
-            title = $"Registrierung zum {@event.Name}",
-            name = name.Split(' ')[0],
-            eventname = @event.Name,
+            title = WebUtility.HtmlEncode(title),
+            name = WebUtility.HtmlEncode(name.Split(' ')[0]),
+            eventname = WebUtility.HtmlEncode(@event.Name),
             date = dc.FormatFull(@event.Start, @event.End),
-            address = @event.Address,
-            signature = _appSettings.Organizer,
+            address = WebUtility.HtmlEncode(@event.Address),
+            signature = WebUtility.HtmlEncode(_appSettings.Organizer),
         };
 
         var message = await _templateRenderer.Render("DenySeller.html", templateModel);
@@ -160,7 +166,7 @@ internal sealed class EmailService : IEmailService
         var model = new Domain.Models.EmailQueue
         {
             Recipient = email,
-            Subject = templateModel.title,
+            Subject = title,
             Body = message
         };
 
