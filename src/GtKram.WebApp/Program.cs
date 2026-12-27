@@ -47,24 +47,42 @@ void ConfigureApp(WebApplicationBuilder builder)
     {
         options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
+        // WLAN-Taugliche IP-Drossel für Login/2FA
+        // 100 Burst + 100/Minute pro IP geteilt durch ca. 10 Nutzer im WLAN: 10 Requests/Minute pro Nutzer.
         options.AddPolicy(RateLimitPolicies.Login, context =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                PartitonKey.Create(context.Connection.RemoteIpAddress, context.Request.Headers.UserAgent),
-                _ => new FixedWindowRateLimiterOptions
+            RateLimitPartition.GetTokenBucketLimiter(
+                PartitionKey.Create(context.Connection.RemoteIpAddress),
+                _ => new TokenBucketRateLimiterOptions
                 {
-                    PermitLimit = 5,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0
+                    TokenLimit = 100,
+                    TokensPerPeriod = 100,
+                    ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
+
+        options.AddPolicy(RateLimitPolicies.Confirm, context =>
+            RateLimitPartition.GetTokenBucketLimiter(
+                PartitionKey.Create(context.Connection.RemoteIpAddress),
+                _ => new TokenBucketRateLimiterOptions
+                {
+                    TokenLimit = 60,
+                    TokensPerPeriod = 30,
+                    ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
                 }));
 
         options.AddPolicy(RateLimitPolicies.Registration, context =>
-            RateLimitPartition.GetFixedWindowLimiter(
-                PartitonKey.Create(context.Connection.RemoteIpAddress, context.Request.Headers.UserAgent),
-                _ => new FixedWindowRateLimiterOptions
+            RateLimitPartition.GetTokenBucketLimiter(
+                PartitionKey.Create(context.Connection.RemoteIpAddress),
+                _ => new TokenBucketRateLimiterOptions
                 {
-                    PermitLimit = 5,
-                    Window = TimeSpan.FromMinutes(1),
-                    QueueLimit = 0
+                    TokenLimit = 40,
+                    TokensPerPeriod = 20,
+                    ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
                 }));
     });
 }

@@ -13,7 +13,7 @@ using System.ComponentModel.DataAnnotations;
 namespace GtKram.WebApp.Pages.Login;
 
 [AllowAnonymous]
-[EnableRateLimiting(Infrastructure.Security.RateLimitPolicies.Login)]
+[EnableRateLimiting(Infrastructure.Security.RateLimitPolicies.Confirm)]
 public sealed class ConfirmRegistrationModel : PageModel
 {
     private readonly IMediator _mediator;

@@ -1,20 +1,20 @@
 using Microsoft.Extensions.Caching.Memory;
-using System.IO.Hashing;
 using System.Net;
-using System.Text;
 
 namespace GtKram.Infrastructure.Security;
 
 public sealed class BlacklistCache
 {
     private static readonly string _prefix = Guid.NewGuid().ToString("N")[..8];
+    private static readonly TimeSpan _window = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan _expiry = TimeSpan.FromHours(1);
 
     private readonly IMemoryCache _cache;
     private readonly TimeProvider _timeProvider;
 
-    public readonly record struct Item(string Key, uint Count, DateTimeOffset LastCall, double AvgSeconds)
+    public readonly record struct Item(string Key, uint Count, DateTimeOffset LastCall, DateTimeOffset WindowStart)
     {
-        public bool IsSuspicious => Count >= 7 && AvgSeconds <= 0.5;
+        public bool IsSuspicious => Count >= 30 && LastCall - WindowStart <= _window;
     }
 
     public BlacklistCache(IMemoryCache cache, TimeProvider timeProvider)
@@ -23,41 +23,30 @@ public sealed class BlacklistCache
         _timeProvider = timeProvider;
     }
 
-    public Item? Get(IPAddress address, string? userAgent) =>
-        _cache.TryGetValue<Item>(CreateKey(address, userAgent), out var item)
+    public Item? Get(IPAddress address) =>
+        _cache.TryGetValue<Item>(CreateKey(address), out var item)
         ? item
         : null;
 
-    public void Update(IPAddress address, string? userAgent, bool isListed)
+    public void Update(IPAddress address, bool isListed)
     {
-        var key = CreateKey(address, userAgent);
-        if (!_cache.TryGetValue<Item>(key, out var item))
+        var key = CreateKey(address);
+        var now = _timeProvider.GetUtcNow();
+        if (!_cache.TryGetValue<Item>(key, out var item) || now - item.WindowStart > _window)
         {
-            item = new Item(key, isListed ? 4u : 1u, _timeProvider.GetUtcNow(), 0.0);
-            _cache.Set(item.Key, item, DateTimeOffset.UtcNow.AddHours(1));
+            item = new Item(key, isListed ? 4u : 1u, now, now);
+            _cache.Set(item.Key, item, now.Add(_expiry));
             return;
         }
 
-        item = Create(item, isListed);
-        _cache.Set(item.Key, item, DateTimeOffset.UtcNow.AddHours(1));
+        item = item with
+        {
+            Count = item.Count + (isListed ? 4u : 1u),
+            LastCall = now
+        };
+        _cache.Set(item.Key, item, now.Add(_expiry));
     }
 
-    private Item Create(Item item, bool isListed)
-    {
-        var now = _timeProvider.GetUtcNow();
-        var diff = (now - item.LastCall).TotalSeconds;
-        var count = isListed ? item.Count + 4 : item.Count + 1;
-        if (diff > 10.0)
-        {
-            return new(item.Key, count, now, 0.0);
-        }
-        else
-        {
-            var avg = item.AvgSeconds == 0.0 ? diff : (item.AvgSeconds + diff) / 2.0;
-            return new(item.Key, count, now, avg);
-        }
-    }
-
-    private static string CreateKey(IPAddress address, string? userAgent) =>
-        _prefix + PartitonKey.Create(address, userAgent);
+    private static string CreateKey(IPAddress address) =>
+        _prefix + PartitionKey.Create(address);
 }

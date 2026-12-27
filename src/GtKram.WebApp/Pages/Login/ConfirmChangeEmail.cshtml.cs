@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace GtKram.WebApp.Pages.Login;
 
 [AllowAnonymous]
-[EnableRateLimiting(Infrastructure.Security.RateLimitPolicies.Login)]
+[EnableRateLimiting(Infrastructure.Security.RateLimitPolicies.Confirm)]
 public sealed class ConfirmChangeEmailModel : PageModel
 {
     private readonly IMediator _mediator;
