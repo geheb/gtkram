@@ -4,4 +4,4 @@ using Mediator;
 
 namespace GtKram.Application.UseCases.Bazaar.Queries;
 
-public record struct GetArticlesWithCheckoutAndEventByUserQuery(Guid UserId, Guid CheckoutId) : IQuery<ErrorOr<ArticlesWithCheckoutAndEvent>>;
+public record struct GetArticlesWithCheckoutAndEventByUserQuery(Guid CheckoutId) : IQuery<ErrorOr<ArticlesWithCheckoutAndEvent>>;

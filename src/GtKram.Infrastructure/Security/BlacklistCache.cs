@@ -58,13 +58,6 @@ public sealed class BlacklistCache
         }
     }
 
-    private static string CreateKey(IPAddress address, string? userAgent)
-    {
-        var addr = address.GetAddressBytes();
-        var id = userAgent is null
-            ? []
-            : XxHash64.Hash(Encoding.UTF8.GetBytes(userAgent));
-
-        return _prefix + Convert.ToHexStringLower([.. addr, .. id]);
-    }
+    private static string CreateKey(IPAddress address, string? userAgent) =>
+        _prefix + PartitonKey.Create(address, userAgent);
 }

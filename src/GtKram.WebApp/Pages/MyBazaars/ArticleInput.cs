@@ -38,9 +38,9 @@ public sealed class ArticleInput
         Price = model.Price;
     }
 
-    internal CreateArticleByUserCommand ToCreateCommand(Guid userId, Guid sellerId) =>
-        new(userId, sellerId, Name!, Size!, Price!.Value);
+    internal CreateArticleByUserCommand ToCreateCommand(Guid sellerId) =>
+        new(sellerId, Name!, Size!, Price!.Value);
 
-    internal UpdateArticleByUserCommand ToUpdateCommand(Guid userId, Guid articleId) =>
-        new(userId, articleId, Name!, Size!, Price!.Value);
+    internal UpdateArticleByUserCommand ToUpdateCommand(Guid articleId) =>
+        new(articleId, Name!, Size!, Price!.Value);
 }

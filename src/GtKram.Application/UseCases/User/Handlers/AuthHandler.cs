@@ -24,11 +24,14 @@ internal sealed class AuthHandler :
     ICommandHandler<SignInOtpCommand, ErrorOr<Success>>,
     IQueryHandler<GetOtpQuery, ErrorOr<UserOtp>>
 {
+    private readonly ICurrentUser _currentUser;
     private readonly IUserAuthenticator _userAuthenticator;
 
     public AuthHandler(
+        ICurrentUser currentUser,
         IUserAuthenticator userAuthenticator)
     {
+        _currentUser = currentUser;
         _userAuthenticator = userAuthenticator;
     }
 
@@ -42,7 +45,7 @@ internal sealed class AuthHandler :
         await _userAuthenticator.SignIn(command.Email, command.Password, cancellationToken);
 
     public async ValueTask<ErrorOr<Success>> Handle(SignOutCommand command, CancellationToken cancellationToken) =>
-        await _userAuthenticator.SignOut(command.Id, cancellationToken);
+        await _userAuthenticator.SignOutCurrent(cancellationToken);
 
     public async ValueTask<ErrorOr<Success>> Handle(ConfirmRegistrationCommand command, CancellationToken cancellationToken) =>
         await _userAuthenticator.ConfirmRegistration(command.Id, command.Password, command.Token, cancellationToken);
@@ -70,8 +73,15 @@ internal sealed class AuthHandler :
         return Result.Success;
     }
 
-    public async ValueTask<ErrorOr<Success>> Handle(ChangePasswordCommand command, CancellationToken cancellationToken) =>
-        await _userAuthenticator.ChangePassword(command.Id, command.CurrentPassword, command.NewPassword, cancellationToken);
+    public async ValueTask<ErrorOr<Success>> Handle(ChangePasswordCommand command, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+        return await _userAuthenticator.ChangePassword(currentUserId.Value, command.CurrentPassword, command.NewPassword, cancellationToken);
+    }
 
     public async ValueTask<ErrorOr<Success>> Handle(ConfirmChangeEmailCommand command, CancellationToken cancellationToken) =>
         await _userAuthenticator.ConfirmChangeEmail(command.Id, command.NewEmail, command.Token, cancellationToken);
@@ -79,20 +89,50 @@ internal sealed class AuthHandler :
     public async ValueTask<ErrorOr<Success>> Handle(ConfirmResetPasswordCommand command, CancellationToken cancellationToken) =>
         await _userAuthenticator.ConfirmResetPassword(command.Id, command.NewPassword, command.Token, cancellationToken);
 
-    public async ValueTask<ErrorOr<Success>> Handle(EnableOtpCommand command, CancellationToken cancellationToken) =>
-        await _userAuthenticator.EnableOtp(command.Id, true, command.Code, cancellationToken);
+    public async ValueTask<ErrorOr<Success>> Handle(EnableOtpCommand command, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
 
-    public async ValueTask<ErrorOr<Success>> Handle(DisableOtpCommand command, CancellationToken cancellationToken) =>
-        await _userAuthenticator.EnableOtp(command.Id, false, command.Code, cancellationToken);
+        return await _userAuthenticator.EnableOtp(currentUserId.Value, true, command.Code, cancellationToken);
+    }
+
+    public async ValueTask<ErrorOr<Success>> Handle(DisableOtpCommand command, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
+        return await _userAuthenticator.EnableOtp(currentUserId.Value, false, command.Code, cancellationToken);
+    }
 
     public async ValueTask<ErrorOr<Success>> Handle(ResetOtpCommand command, CancellationToken cancellationToken) =>
         await _userAuthenticator.ResetOtp(command.Id, cancellationToken);
 
-    public async ValueTask<ErrorOr<UserOtp>> Handle(CreateOtpCommand command, CancellationToken cancellationToken) =>
-        await _userAuthenticator.CreateOtp(command.Id, cancellationToken);
+    public async ValueTask<ErrorOr<UserOtp>> Handle(CreateOtpCommand command, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+        return await _userAuthenticator.CreateOtp(currentUserId.Value, cancellationToken);
+    }
 
-    public async ValueTask<ErrorOr<UserOtp>> Handle(GetOtpQuery command, CancellationToken cancellationToken) =>
-        await _userAuthenticator.GetOtp(command.Id, cancellationToken);
+    public async ValueTask<ErrorOr<UserOtp>> Handle(GetOtpQuery command, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+        return await _userAuthenticator.GetOtp(currentUserId.Value, cancellationToken);
+    }
 
     public async ValueTask<ErrorOr<Success>> Handle(SignInOtpCommand command, CancellationToken cancellationToken) =>
         await _userAuthenticator.SignInOtp(command.Code, command.IsRememberClient, cancellationToken);

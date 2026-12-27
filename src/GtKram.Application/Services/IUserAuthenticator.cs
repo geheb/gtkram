@@ -6,7 +6,7 @@ namespace GtKram.Application.Services;
 public interface IUserAuthenticator
 {
     Task<ErrorOr<AuthResult>> SignIn(string email, string password, CancellationToken cancellationToken);
-    Task<ErrorOr<Success>> SignOut(Guid id, CancellationToken cancellationToken);
+    Task<ErrorOr<Success>> SignOutCurrent(CancellationToken cancellationToken);
     Task<ErrorOr<Success>> UpdateEmail(Guid id, string newEmail, CancellationToken cancellationToken);
     Task<ErrorOr<Success>> UpdatePassword(Guid id, string newPassword, CancellationToken cancellationToken);
     Task<ErrorOr<Success>> ChangePassword(Guid id, string currentPassword, string newPassword, CancellationToken cancellationToken);

@@ -44,7 +44,7 @@ public sealed class PasswordForgottenModel : PageModel
 
         if (!ModelState.IsValid) return Page();
 
-        var callbackUrl = Url.PageLink("/Login/ConfirmResetPassword", values: new { id = User.GetId(), token = string.Empty });
+        var callbackUrl = Url.PageLink("/Login/ConfirmResetPassword", values: new { id = string.Empty, token = string.Empty });
 
         await _mediator.Send(new SendResetPasswordCommand(Email!, callbackUrl!), cancellationToken);
 

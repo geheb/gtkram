@@ -32,6 +32,7 @@ internal sealed class SellerHandler :
     ICommandHandler<CreateArticleByUserCommand, ErrorOr<Success>>
 {
     private readonly TimeProvider _timeProvider;
+    private readonly ICurrentUser _currentUser;
     private readonly IdentityErrorDescriber _errorDescriber;
     private readonly UserService _userService;
     private readonly IUsers _users;
@@ -45,6 +46,7 @@ internal sealed class SellerHandler :
 
     public SellerHandler(
         TimeProvider timeProvider,
+        ICurrentUser currentUser,
         IdentityErrorDescriber errorDescriber,
         UserService userService,
         IUsers users,
@@ -57,6 +59,7 @@ internal sealed class SellerHandler :
         IEvents events)
     {
         _timeProvider = timeProvider;
+        _currentUser = currentUser;
         _errorDescriber = errorDescriber;
         _userService = userService;
         _users = users;
@@ -400,7 +403,13 @@ internal sealed class SellerHandler :
 
     public async ValueTask<EventWithSellerAndArticleCount[]> Handle(GetEventsWithSellerAndArticleCountByUserQuery query, CancellationToken cancellationToken)
     {
-        var sellers = await _sellers.GetByIdentityId(query.UserId, cancellationToken);
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return [];
+        }
+
+        var sellers = await _sellers.GetByIdentityId(currentUserId.Value, cancellationToken);
         if (sellers.Length == 0)
         {
             return [];
@@ -450,13 +459,19 @@ internal sealed class SellerHandler :
 
     public async ValueTask<ErrorOr<SellerWithEventAndArticles>> Handle(FindSellerWithEventAndArticlesByUserQuery query, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var seller = await _sellers.Find(query.SellerId, cancellationToken);
         if (seller.IsError)
         {
             return seller.Errors;
         }
 
-        if (seller.Value.IdentityId != query.UserId)
+        if (seller.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Internal.InvalidRequest;
         }
@@ -504,7 +519,13 @@ internal sealed class SellerHandler :
 
     public async ValueTask<ErrorOr<Success>> Handle(TakeOverSellerArticlesByUserCommand command, CancellationToken cancellationToken)
     {
-        var sellers = await _sellers.GetByIdentityId(command.UserId, cancellationToken);
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
+        var sellers = await _sellers.GetByIdentityId(currentUserId.Value, cancellationToken);
         if (!sellers.Any(s => s.Id == command.SellerId))
         {
             return Domain.Errors.Seller.NotFound;
@@ -575,6 +596,12 @@ internal sealed class SellerHandler :
 
     public async ValueTask<ErrorOr<ArticleWithEvent>> Handle(FindArticleByUserQuery query, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var article = await _articles.Find(query.ArticleId, cancellationToken);
         if (article.IsError)
         {
@@ -587,7 +614,7 @@ internal sealed class SellerHandler :
             return seller.Errors;
         }
 
-        if (seller.Value.IdentityId != query.UserId)
+        if (seller.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Internal.InvalidRequest;
         }
@@ -612,6 +639,12 @@ internal sealed class SellerHandler :
 
     public async ValueTask<ErrorOr<Success>> Handle(UpdateArticleByUserCommand command, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var article = await _articles.Find(command.ArticleId, cancellationToken);
         if (article.IsError)
         {
@@ -624,7 +657,7 @@ internal sealed class SellerHandler :
             return seller.Errors;
         }
 
-        if (seller.Value.IdentityId != command.UserId)
+        if (seller.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Internal.InvalidRequest;
         }
@@ -659,6 +692,12 @@ internal sealed class SellerHandler :
 
     public async ValueTask<ErrorOr<Success>> Handle(DeleteArticleByUserCommand command, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var article = await _articles.Find(command.ArticleId, cancellationToken);
         if (article.IsError)
         {
@@ -671,7 +710,7 @@ internal sealed class SellerHandler :
             return seller.Errors;
         }
 
-        if (seller.Value.IdentityId != command.UserId)
+        if (seller.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Internal.InvalidRequest;
         }
@@ -706,13 +745,19 @@ internal sealed class SellerHandler :
 
     public async ValueTask<ErrorOr<Domain.Models.Event>> Handle(FindSellerEventByUserQuery query, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var seller = await _sellers.Find(query.SellerId, cancellationToken);
         if (seller.IsError)
         {
             return seller.Errors;
         }
 
-        if (seller.Value.IdentityId != query.UserId)
+        if (seller.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Internal.InvalidRequest;
         }
@@ -757,13 +802,19 @@ internal sealed class SellerHandler :
 
     public async ValueTask<ErrorOr<Success>> Handle(CreateArticleByUserCommand command, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var seller = await _sellers.Find(command.SellerId, cancellationToken);
         if (seller.IsError)
         {
             return seller.Errors;
         }
 
-        if (seller.Value.IdentityId != command.UserId)
+        if (seller.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Internal.InvalidRequest;
         }

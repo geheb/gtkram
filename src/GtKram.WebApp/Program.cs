@@ -36,8 +36,7 @@ void ConfigureApp(WebApplicationBuilder builder)
     services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-        options.KnownIPNetworks.Clear();
-        options.KnownProxies.Clear();
+        options.ForwardLimit = 1; // only localhost
     });
 
     services.AddSingleton<NodeGeneratorService>();
@@ -50,7 +49,7 @@ void ConfigureApp(WebApplicationBuilder builder)
 
         options.AddPolicy(RateLimitPolicies.Login, context =>
             RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress + context.Request.Headers.UserAgent,
+                PartitonKey.Create(context.Connection.RemoteIpAddress, context.Request.Headers.UserAgent),
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = 5,
@@ -60,7 +59,7 @@ void ConfigureApp(WebApplicationBuilder builder)
 
         options.AddPolicy(RateLimitPolicies.Registration, context =>
             RateLimitPartition.GetFixedWindowLimiter(
-                context.Connection.RemoteIpAddress + context.Request.Headers.UserAgent,
+                PartitonKey.Create(context.Connection.RemoteIpAddress, context.Request.Headers.UserAgent),
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = 5,

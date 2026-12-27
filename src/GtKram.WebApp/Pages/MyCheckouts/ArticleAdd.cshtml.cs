@@ -60,7 +60,7 @@ public sealed class ArticleAddModel : PageModel
         }
 
         var result = await _mediator.Send(
-            new CreateCheckoutArticleManuallyByUserCommand(User.GetId(), id, Input.SellerNumber!.Value, Input.LabelNumber!.Value),
+            new CreateCheckoutArticleManuallyByUserCommand(id, Input.SellerNumber!.Value, Input.LabelNumber!.Value),
             cancellationToken);
 
         if (result.IsError)

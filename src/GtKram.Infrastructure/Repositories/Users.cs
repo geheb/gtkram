@@ -57,6 +57,10 @@ internal sealed class Users : IUsers
         entity.Value.Claims.AddRange(roles.Select(r => new IdentityClaim(ClaimTypes.Role, r.MapToRole())));
 
         var result = await _userManager.CreateAsync(entity);
+        if (!result.Succeeded)
+        {
+            return Error.Failure(Domain.Errors.Internal.ConflictData.Code);
+        }
 
         return entity.Id;
     }
@@ -79,6 +83,10 @@ internal sealed class Users : IUsers
         }
 
         var result = await _repository.Update(entity, cancellationToken);
+        if (result)
+        {
+            result = (await _userManager.UpdateSecurityStampAsync(entity)).Succeeded;
+        }
 
         return result ? Result.Success : Error.Failure(Domain.Errors.Internal.ConflictData.Code);
     }
@@ -96,16 +104,27 @@ internal sealed class Users : IUsers
             entity.Value.Name = newName;
         }
 
+        var rolesChanged = false;
+
         if (newRoles?.Length > 0)
         {
+            rolesChanged = !newRoles.SequenceEqual(entity.Value.Claims
+                .Where(c => c.Type == ClaimTypes.Role)
+                .Select(c => c.Value.MapToRole())
+                .Distinct());
+
             entity.Value.Claims.RemoveAll(c => c.Type == ClaimTypes.Role);
-            foreach (var role in newRoles)
+            foreach (var role in newRoles!)
             {
                 entity.Value.Claims.Add(new IdentityClaim(ClaimTypes.Role, role.MapToRole()));
             }
         }
 
         var result = await _repository.Update(entity, cancellationToken);
+        if (result && rolesChanged)
+        {
+            result = (await _userManager.UpdateSecurityStampAsync(entity)).Succeeded;
+        }
 
         return result ? Result.Success : Error.Failure(Domain.Errors.Internal.ConflictData.Code);
     }
@@ -134,6 +153,10 @@ internal sealed class Users : IUsers
         entity.Value.Claims.Clear();
 
         var result = await _repository.Update(entity, cancellationToken);
+        if (result)
+        {
+            result = (await _userManager.UpdateSecurityStampAsync(entity)).Succeeded;
+        }
 
         return result ? Result.Success : Error.Failure(Domain.Errors.Internal.ConflictData.Code);
     }

@@ -4,4 +4,4 @@ using Mediator;
 
 namespace GtKram.Application.UseCases.Bazaar.Queries;
 
-public record struct FindSellerEventByUserQuery(Guid UserId, Guid SellerId) : IQuery<ErrorOr<Event>>;
+public record struct FindSellerEventByUserQuery(Guid SellerId) : IQuery<ErrorOr<Event>>;

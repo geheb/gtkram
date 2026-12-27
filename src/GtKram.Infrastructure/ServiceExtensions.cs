@@ -4,6 +4,7 @@ using FluentMigrator.Runner.VersionTableInfo;
 using GtKram.Application.Options;
 using GtKram.Application.Services;
 using GtKram.Domain.Repositories;
+using GtKram.Infrastructure.AspNetCore;
 using GtKram.Infrastructure.Database;
 using GtKram.Infrastructure.Database.Repositories;
 using GtKram.Infrastructure.Email;
@@ -46,6 +47,7 @@ public static class ServiceExtensions
         services.AddScoped<IUserAuthenticator, UserAuthenticator>();
         services.AddScoped<IEmailService, EmailService>();
         services.AddScoped<SqliteMigration>();
+        services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
     }
 
     public static void AddPersistence(this IServiceCollection services, IConfiguration configuration)
@@ -171,7 +173,7 @@ public static class ServiceExtensions
         {
             // A user accessing the site with an existing cookie would be validated, and a new cookie would be issued. 
             // This process is completely silent and happens behind the scenes.
-            options.ValidationInterval = TimeSpan.FromMinutes(30);
+            options.ValidationInterval = TimeSpan.FromMinutes(1);
         });
 
         services.Configure<AntiforgeryOptions>(options =>

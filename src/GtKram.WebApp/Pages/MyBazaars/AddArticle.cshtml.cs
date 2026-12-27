@@ -1,6 +1,6 @@
 using GtKram.Application.Converter;
+using GtKram.Application.Services;
 using GtKram.Application.UseCases.Bazaar.Queries;
-using GtKram.Application.UseCases.User.Extensions;
 using GtKram.Domain.Errors;
 using GtKram.Infrastructure.AspNetCore.Extensions;
 using GtKram.Infrastructure.AspNetCore.Routing;
@@ -29,7 +29,7 @@ public sealed class AddArticleModel : PageModel
 
     public async Task OnGetAsync(Guid sellerId, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new FindSellerEventByUserQuery(User.GetId(), sellerId), cancellationToken);
+        var result = await _mediator.Send(new FindSellerEventByUserQuery(sellerId), cancellationToken);
         if (result.IsError)
         {
             IsDisabled = true;
@@ -51,7 +51,7 @@ public sealed class AddArticleModel : PageModel
             return Page();
         }
 
-        var command = Input.ToCreateCommand(User.GetId(), sellerId);
+        var command = Input.ToCreateCommand(sellerId);
         var result = await _mediator.Send(command, cancellationToken);
         if (result.IsError)
         {

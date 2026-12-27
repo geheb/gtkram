@@ -2,7 +2,6 @@ using GtKram.Application.Converter;
 using GtKram.Application.UseCases.Bazaar.Commands;
 using GtKram.Application.UseCases.Bazaar.Models;
 using GtKram.Application.UseCases.Bazaar.Queries;
-using GtKram.Application.UseCases.User.Extensions;
 using GtKram.Domain.Errors;
 using GtKram.Infrastructure.AspNetCore.Extensions;
 using GtKram.Infrastructure.AspNetCore.Routing;
@@ -36,7 +35,7 @@ public sealed class ArticlesModel : PageModel
 
     public async Task OnGetAsync(Guid eventId, Guid id, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new GetArticlesWithCheckoutAndEventByUserQuery(User.GetId(), id), cancellationToken);
+        var result = await _mediator.Send(new GetArticlesWithCheckoutAndEventByUserQuery(id), cancellationToken);
         if (result.IsError)
         {
             ModelState.AddError(result.Errors);
@@ -60,7 +59,7 @@ public sealed class ArticlesModel : PageModel
 
     public async Task<IActionResult> OnPostAddAsync(Guid id, Guid articleId, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new CreateCheckoutArticleByUserCommand(User.GetId(), id, articleId), cancellationToken);
+        var result = await _mediator.Send(new CreateCheckoutArticleByUserCommand(id, articleId), cancellationToken);
         if (!result.IsError)
         {
             return new JsonResult(new { created = true });
@@ -86,7 +85,7 @@ public sealed class ArticlesModel : PageModel
 
     public async Task<IActionResult> OnPostSumAsync(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new FindCheckoutTotalQuery(id), cancellationToken);
+        var result = await _mediator.Send(new FindCheckoutTotalByUserQuery(id), cancellationToken);
         if (result.IsError)
         {
             return new JsonResult(null);
@@ -96,19 +95,19 @@ public sealed class ArticlesModel : PageModel
 
     public async Task<IActionResult> OnPostDeleteAsync(Guid id, Guid articleId, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new DeleteCheckoutArticleByUserCommand(User.GetId(), id, articleId), cancellationToken);
+        var result = await _mediator.Send(new DeleteCheckoutArticleByUserCommand(id, articleId), cancellationToken);
         return new JsonResult(!result.IsError);
     }
 
     public async Task<IActionResult> OnPostCancelAsync(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new CancelCheckoutByUserCommand(User.GetId(), id), cancellationToken);
+        var result = await _mediator.Send(new CancelCheckoutByUserCommand(id), cancellationToken);
         return new JsonResult(!result.IsError);
     }
 
     public async Task<IActionResult> OnPostCompleteAsync(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new CompleteCheckoutByUserCommand(User.GetId(), id), cancellationToken);
+        var result = await _mediator.Send(new CompleteCheckoutByUserCommand(id), cancellationToken);
         return new JsonResult(!result.IsError);
     }
 }

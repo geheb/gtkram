@@ -18,7 +18,7 @@ var mailpit = builder.AddMailPit("mailpit")
     .WithDataVolume("mailpit")
     .WithLifetime(ContainerLifetime.Persistent);
 
-builder.AddProject<Projects.GtKram_WebApp>("webapp")
+builder.AddDotnetProject("webapp", "../GtKram.WebApp/GtKram.WebApp.csproj")
     .WithReference(db)
     .WithReference(mailpit)
     .WithHttpHealthCheck("/healthz")

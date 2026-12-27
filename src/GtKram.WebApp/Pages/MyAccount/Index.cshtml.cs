@@ -1,5 +1,5 @@
+using GtKram.Application.Services;
 using GtKram.Application.UseCases.User.Commands;
-using GtKram.Application.UseCases.User.Extensions;
 using GtKram.Application.UseCases.User.Queries;
 using GtKram.Infrastructure.AspNetCore.Annotations;
 using GtKram.Infrastructure.AspNetCore.Extensions;
@@ -17,6 +17,7 @@ namespace GtKram.WebApp.Pages.MyAccount;
 public sealed class IndexModel : PageModel
 {
     private readonly IMediator _mediator;
+    private readonly ICurrentUser _currentUser;
 
     [Display(Name = "E-Mail-Adresse")]
     public string? Email { get; set; }
@@ -29,9 +30,10 @@ public sealed class IndexModel : PageModel
 
     public string? Info { get; set; }
 
-    public IndexModel(IMediator mediator)
+    public IndexModel(IMediator mediator, ICurrentUser currentUser)
     {
         _mediator = mediator;
+        _currentUser = currentUser;
     }
 
     public Task OnGetAsync(int? message, CancellationToken cancellationToken)
@@ -52,7 +54,7 @@ public sealed class IndexModel : PageModel
     {
         if (!await Update(cancellationToken)) return;
 
-        var result = await _mediator.Send(new UpdateUserCommand(User.GetId(), Name!, null), cancellationToken);
+        var result = await _mediator.Send(new UpdateCurrentUserCommand(Name!), cancellationToken);
         if (result.IsError)
         {
             ModelState.AddError(result.Errors);
@@ -64,7 +66,13 @@ public sealed class IndexModel : PageModel
 
     private async Task<bool> Update(CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new FindUserByIdQuery(User.GetId()), cancellationToken);
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return false;
+        }
+
+        var result = await _mediator.Send(new FindUserByIdQuery(currentUserId.Value), cancellationToken);
         if (result.IsError)
         {
             IsDisabled = true;

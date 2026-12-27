@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.Bazaars;
 
 [Node("Verkäufer bearbeiten", FromPage = typeof(SellersModel))]
-[Authorize(Roles = "MANAGER,ADMIN")]
+[Authorize(Roles = "MANAGER,ADMIN", Policy = Policies.TwoFactorAuth)]
 public sealed class EditSellerModel : PageModel
 {
     private readonly TimeProvider _timeProvider;

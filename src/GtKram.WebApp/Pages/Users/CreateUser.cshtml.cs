@@ -1,3 +1,4 @@
+using GtKram.Application.Services;
 using GtKram.Infrastructure.AspNetCore.Extensions;
 using GtKram.Infrastructure.AspNetCore.Routing;
 using Mediator;
@@ -15,6 +16,7 @@ public sealed class CreateUserModel : PageModel
 
     [BindProperty]
     public CreateUserInput Input { get; set; } = new();
+
 
     public CreateUserModel(IMediator mediator)
     {

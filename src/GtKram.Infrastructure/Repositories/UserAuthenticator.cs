@@ -5,6 +5,7 @@ using GtKram.Application.Options;
 using GtKram.Application.Services;
 using GtKram.Application.UseCases.User.Extensions;
 using GtKram.Application.UseCases.User.Models;
+using GtKram.Domain.Models;
 using GtKram.Infrastructure.Database.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
@@ -17,6 +18,7 @@ using System.Threading.Tasks;
 internal sealed class UserAuthenticator : IUserAuthenticator
 {
     private readonly ILogger _logger;
+    private readonly ICurrentUser _currentUser;
     private readonly TimeProvider _timeProvider;
     private readonly IEmailValidator _emailValidator;
     private readonly IdentityErrorDescriber _errorDescriber;
@@ -25,6 +27,7 @@ internal sealed class UserAuthenticator : IUserAuthenticator
 
     public UserAuthenticator(
         ILogger<UserAuthenticator> logger,
+        ICurrentUser currentUser,
         TimeProvider timeProvider,
         IOptions<AppSettings> appSettings,
         IEmailValidator emailValidator,
@@ -33,6 +36,7 @@ internal sealed class UserAuthenticator : IUserAuthenticator
     {
         _appTitle = appSettings.Value.Title;
         _logger = logger;
+        _currentUser = currentUser;
         _timeProvider = timeProvider;
         _emailValidator = emailValidator;
         _errorDescriber = errorDescriber;
@@ -52,8 +56,9 @@ internal sealed class UserAuthenticator : IUserAuthenticator
         return await HandleResult(user, result);
     }
 
-    public async Task<ErrorOr<Success>> SignOut(Guid id, CancellationToken cancellationToken)
+    public async Task<ErrorOr<Success>> SignOutCurrent(CancellationToken cancellationToken)
     {
+        var id = _currentUser.Id;
         await _signInManager.SignOutAsync();
         _logger.LogInformation("User {Id} logged out", id);
         return Result.Success;
@@ -66,6 +71,12 @@ internal sealed class UserAuthenticator : IUserAuthenticator
         if (user is null)
         {
             return Domain.Errors.Identity.NotFound;
+        }
+
+        if (!_currentUser.IsAdmin
+            && await userManager.IsInRoleAsync(user, UserRoleType.Administrator.MapToRole()))
+        {
+            return Domain.Errors.Identity.Forbidden;
         }
 
         if (user.Value.Email == newEmail)
@@ -113,6 +124,12 @@ internal sealed class UserAuthenticator : IUserAuthenticator
             return Domain.Errors.Identity.NotFound;
         }
 
+        if (!_currentUser.IsAdmin
+            && await userManager.IsInRoleAsync(user, UserRoleType.Administrator.MapToRole()))
+        {
+            return Domain.Errors.Identity.Forbidden;
+        }
+
         var token = await userManager.GeneratePasswordResetTokenAsync(user);
         var result = await userManager.ResetPasswordAsync(user, token, newPassword);
         if (!result.Succeeded)
@@ -135,20 +152,27 @@ internal sealed class UserAuthenticator : IUserAuthenticator
 
     public async Task<ErrorOr<Success>> ChangePassword(Guid id, string currentPassword, string newPassword, CancellationToken cancellationToken)
     {
-        var user = await _signInManager.UserManager.FindByIdAsync(id.ToString());
+        var userManager = _signInManager.UserManager;
+        var user = await userManager.FindByIdAsync(id.ToString());
         if (user is null)
         {
             return Domain.Errors.Identity.NotFound;
         }
 
-        var result = _signInManager.UserManager.PasswordHasher.VerifyHashedPassword(user, user.Value.PasswordHash!, currentPassword);
+        if (!_currentUser.IsAdmin
+            && await userManager.IsInRoleAsync(user, UserRoleType.Administrator.MapToRole()))
+        {
+            return Domain.Errors.Identity.Forbidden;
+        }
+
+        var result = userManager.PasswordHasher.VerifyHashedPassword(user, user.Value.PasswordHash!, currentPassword);
         if (result != PasswordVerificationResult.Success)
         {
             return _errorDescriber.PasswordMismatch().ToError();
         }
 
-        var token = await _signInManager.UserManager.GeneratePasswordResetTokenAsync(user);
-        var identityResult = await _signInManager.UserManager.ResetPasswordAsync(user, token, newPassword);
+        var token = await userManager.GeneratePasswordResetTokenAsync(user);
+        var identityResult = await userManager.ResetPasswordAsync(user, token, newPassword);
         if (!identityResult.Succeeded)
         {
             return identityResult.Errors.ToError();
@@ -408,6 +432,12 @@ internal sealed class UserAuthenticator : IUserAuthenticator
             return result.Errors.ToError();
         }
 
+        result = await _signInManager.UserManager.UpdateSecurityStampAsync(user);
+        if (!result.Succeeded)
+        {
+            return result.Errors.ToError();
+        }
+
         return Result.Success;
     }
 
@@ -419,6 +449,12 @@ internal sealed class UserAuthenticator : IUserAuthenticator
             return Domain.Errors.Identity.NotFound;
         }
 
+        if (!_currentUser.IsAdmin 
+            && await _signInManager.UserManager.IsInRoleAsync(user, UserRoleType.Administrator.MapToRole()))
+        {
+            return Domain.Errors.Identity.Forbidden;
+        }
+
         var isEnabled = await _signInManager.UserManager.GetTwoFactorEnabledAsync(user);
         if (!isEnabled)
         {
@@ -426,6 +462,12 @@ internal sealed class UserAuthenticator : IUserAuthenticator
         }
 
         var result = await _signInManager.UserManager.SetTwoFactorEnabledAsync(user, false);
+        if (!result.Succeeded)
+        {
+            return result.Errors.ToError();
+        }
+
+        result = await _signInManager.UserManager.UpdateSecurityStampAsync(user);
         if (!result.Succeeded)
         {
             return result.Errors.ToError();

@@ -13,17 +13,21 @@ internal sealed class UserHandler :
     IQueryHandler<FindUserByIdQuery, ErrorOr<Domain.Models.User>>,
     ICommandHandler<CreateUserCommand, ErrorOr<Guid>>,
     ICommandHandler<UpdateUserCommand, ErrorOr<Success>>,
+    ICommandHandler<UpdateCurrentUserCommand, ErrorOr<Success>>,
     ICommandHandler<RemoveUserCommand, ErrorOr<Success>>
 {
+    private readonly ICurrentUser _currentUser;
     private readonly UserService _userService;
     private readonly IUsers _users;
 
     public UserHandler(
         IdentityErrorDescriber errorDescriber,
+        ICurrentUser currentUser,
         UserService userService,
         IUsers users, 
         IEmailValidator emailValidatorService)
     {
+        _currentUser = currentUser;
         _userService = userService;
         _users = users;
     }
@@ -43,19 +47,19 @@ internal sealed class UserHandler :
     public ValueTask<ErrorOr<Guid>> Handle(CreateUserCommand command, CancellationToken cancellationToken) =>
         _userService.Create(command, cancellationToken);
 
-    public async ValueTask<ErrorOr<Success>> Handle(UpdateUserCommand command, CancellationToken cancellationToken)
+    public ValueTask<ErrorOr<Success>> Handle(UpdateUserCommand command, CancellationToken cancellationToken) =>
+        _userService.Update(command.Id, command.Name, command.Roles, cancellationToken);
+
+    public async ValueTask<ErrorOr<Success>> Handle(UpdateCurrentUserCommand command, CancellationToken cancellationToken)
     {
-        var result = await _users.Update(command.Id, command.Name, command.Roles, cancellationToken);
-        return result;
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+        return await _userService.Update(currentUserId.Value, command.Name, null, cancellationToken);
     }
 
-    public async ValueTask<ErrorOr<Success>> Handle(RemoveUserCommand command, CancellationToken cancellationToken)
-    {
-        var result = await _users.Delete(command.Id, cancellationToken);
-        if (result.IsError)
-        {
-            result = await _users.Disable(command.Id, cancellationToken);
-        }
-        return result;
-    }
+    public ValueTask<ErrorOr<Success>> Handle(RemoveUserCommand command, CancellationToken cancellationToken) =>
+        _userService.Remove(command.Id, cancellationToken);
 }

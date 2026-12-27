@@ -23,6 +23,6 @@ public sealed class IndexModel : PageModel
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        Items = await _mediator.Send(new GetEventsWithSellerAndArticleCountByUserQuery(User.GetId()), cancellationToken);
+        Items = await _mediator.Send(new GetEventsWithSellerAndArticleCountByUserQuery(), cancellationToken);
     }
 }

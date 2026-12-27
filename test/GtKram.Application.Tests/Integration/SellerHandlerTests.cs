@@ -23,6 +23,8 @@ public sealed class SellerHandlerTests
     private readonly CancellationToken _cancellationToken;
     private ServiceFixture _fixture = null!;
     private TimeProvider _mockTimeProvider = null!;
+    private ICurrentUser _mockCurrentUser = null!;
+
     private record Context(Domain.Models.SellerRegistration Registration, Domain.Models.Seller? Seller, Domain.Models.Event Event);
 
     public SellerHandlerTests(TestContext context)
@@ -38,6 +40,9 @@ public sealed class SellerHandlerTests
         _mockTimeProvider = Substitute.For<TimeProvider>();
         _mockTimeProvider.GetUtcNow().Returns(_ => DateTimeOffset.UtcNow);
         _fixture.Services.AddSingleton(_mockTimeProvider);
+        _mockCurrentUser = Substitute.For<ICurrentUser>();
+        _mockCurrentUser.Id.Returns(Guid.Empty);
+        _fixture.Services.AddScoped(_ => _mockCurrentUser);
 
         _fixture.Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new AppSettings() { HeaderTitle = "Header", Organizer = "Organizer", PublicUrl = "http://localhost", Title = "Title", RegisterRulesUrl = "http://localhost" }));
         _fixture.Services.AddSingleton(Microsoft.Extensions.Options.Options.Create(new ConfirmEmailDataProtectionTokenProviderOptions()));
@@ -208,9 +213,10 @@ public sealed class SellerHandlerTests
     {
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
-        var query = new FindSellerEventByUserQuery { UserId = context.Seller!.IdentityId, SellerId = context.Seller.Id };
+        var query = new FindSellerEventByUserQuery(context.Seller.Id);
         var result = await sut.Handle(query, _cancellationToken);
 
         result.IsError.ShouldBeFalse();
@@ -221,10 +227,11 @@ public sealed class SellerHandlerTests
     {
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
         _mockTimeProvider.GetUtcNow().Returns(context.Event.End.AddDays(1).AddSeconds(1));
-        var query = new FindSellerEventByUserQuery { UserId = context.Seller!.IdentityId, SellerId = context.Seller.Id };
+        var query = new FindSellerEventByUserQuery(context.Seller.Id);
         var result = await sut.Handle(query, _cancellationToken);
 
         result.IsError.ShouldBeTrue();
@@ -236,10 +243,11 @@ public sealed class SellerHandlerTests
     {
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
         _mockTimeProvider.GetUtcNow().Returns(context.Event.EditArticleEnd!.Value.AddSeconds(1));
-        var query = new FindSellerEventByUserQuery { UserId = context.Seller!.IdentityId, SellerId = context.Seller.Id };
+        var query = new FindSellerEventByUserQuery(context.Seller.Id);
         var result = await sut.Handle(query, _cancellationToken);
 
         result.IsError.ShouldBeTrue();
@@ -251,9 +259,10 @@ public sealed class SellerHandlerTests
     {
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
+        _mockCurrentUser.Id.Returns(Guid.NewGuid());
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
-        var query = new FindSellerEventByUserQuery { UserId = Guid.NewGuid(), SellerId = context.Seller!.Id };
+        var query = new FindSellerEventByUserQuery(context.Seller!.Id);
         var result = await sut.Handle(query, _cancellationToken);
 
         result.IsError.ShouldBeTrue();
@@ -265,9 +274,10 @@ public sealed class SellerHandlerTests
     {
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
-        var command = new CreateArticleByUserCommand(context.Seller!.IdentityId, context.Seller.Id, "foo", "bar", 1);
+        var command = new CreateArticleByUserCommand(context.Seller.Id, "foo", "bar", 1);
 
         var result = await sut.Handle(command, _cancellationToken);
 
@@ -279,10 +289,11 @@ public sealed class SellerHandlerTests
     {
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
-        await CreateArticles(scope, context.Seller!); 
+        await CreateArticles(scope, context.Seller!);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
-        var command = new CreateArticleByUserCommand(context.Seller!.IdentityId, context.Seller.Id, "foo", "bar", 1);
+        var command = new CreateArticleByUserCommand(context.Seller.Id, "foo", "bar", 1);
         var result = await sut.Handle(command, _cancellationToken);
 
         result.IsError.ShouldBeTrue();
@@ -310,10 +321,11 @@ public sealed class SellerHandlerTests
 
         var context = await CreateEventAndSeller(scope);
         await CreateArticles(scope, context.Seller!);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sellerArticleRepo = scope.ServiceProvider.GetRequiredService<IArticles>();
         var articles = await sellerArticleRepo.GetBySellerId(context.Seller!.Id, _cancellationToken);
-        var command = new DeleteArticleByUserCommand(context.Seller.IdentityId, articles[1].Id);
+        var command = new DeleteArticleByUserCommand(articles[1].Id);
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
         var result = await sut.Handle(command, _cancellationToken);
         result.IsError.ShouldBeFalse();
@@ -330,12 +342,13 @@ public sealed class SellerHandlerTests
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
         await CreateArticles(scope, context.Seller!);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         _mockTimeProvider.GetUtcNow().Returns(context.Event.EditArticleEnd!.Value.AddSeconds(1));
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
         var sellerArticleRepo = scope.ServiceProvider.GetRequiredService<IArticles>();
         var articles = await sellerArticleRepo.GetBySellerId(context.Seller!.Id, _cancellationToken);
-        var command = new DeleteArticleByUserCommand(context.Seller.IdentityId, articles[0].Id);
+        var command = new DeleteArticleByUserCommand(articles[0].Id);
         var result = await sut.Handle(command, _cancellationToken);
 
         result.IsError.ShouldBeTrue();
@@ -348,10 +361,11 @@ public sealed class SellerHandlerTests
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
         await CreateArticles(scope, context.Seller!);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sellerArticleRepo = scope.ServiceProvider.GetRequiredService<IArticles>();
         var articles = await sellerArticleRepo.GetBySellerId(context.Seller!.Id, _cancellationToken);
-        var command = new UpdateArticleByUserCommand(context.Seller.IdentityId, articles[0].Id, "bar", "baz", 10);
+        var command = new UpdateArticleByUserCommand(articles[0].Id, "bar", "baz", 10);
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
         var result = await sut.Handle(command, _cancellationToken);
 
@@ -367,12 +381,13 @@ public sealed class SellerHandlerTests
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
         await CreateArticles(scope, context.Seller!);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
         _mockTimeProvider.GetUtcNow().Returns(context.Event.EditArticleEnd!.Value.AddSeconds(1));
         var sellerArticleRepo = scope.ServiceProvider.GetRequiredService<IArticles>();
         var articles = await sellerArticleRepo.GetBySellerId(context.Seller!.Id, _cancellationToken);
-        var command = new UpdateArticleByUserCommand(context.Seller.IdentityId, articles[0].Id, "bar", "baz", 10);
+        var command = new UpdateArticleByUserCommand(articles[0].Id, "bar", "baz", 10);
         var result = await sut.Handle(command, _cancellationToken);
 
         result.IsError.ShouldBeTrue();
@@ -385,11 +400,12 @@ public sealed class SellerHandlerTests
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
         await CreateArticles(scope, context.Seller!);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
         var sellerArticleRepo = scope.ServiceProvider.GetRequiredService<IArticles>();
         var articles = await sellerArticleRepo.GetBySellerId(context.Seller!.Id, _cancellationToken);
-        var query = new FindArticleByUserQuery(context.Seller.IdentityId, articles[0].Id);
+        var query = new FindArticleByUserQuery(articles[0].Id);
         var result = await sut.Handle(query, _cancellationToken);
 
         result.IsError.ShouldBeFalse();
@@ -402,11 +418,12 @@ public sealed class SellerHandlerTests
     {
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
         var sellerArticleRepo = scope.ServiceProvider.GetRequiredService<IArticles>();
         var articles = await sellerArticleRepo.GetBySellerId(context.Seller!.Id, _cancellationToken);
-        var query = new FindSellerWithEventAndArticlesByUserQuery(context.Seller.IdentityId, context.Seller.Id);
+        var query = new FindSellerWithEventAndArticlesByUserQuery(context.Seller.Id);
         var result = await sut.Handle(query, _cancellationToken);
 
         result.IsError.ShouldBeFalse();
@@ -421,11 +438,12 @@ public sealed class SellerHandlerTests
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
         await CreateArticles(scope, context.Seller!);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
         var sellerArticleRepo = scope.ServiceProvider.GetRequiredService<IArticles>();
         var articles = await sellerArticleRepo.GetBySellerId(context.Seller!.Id, _cancellationToken);
-        var query = new FindSellerWithEventAndArticlesByUserQuery(context.Seller.IdentityId, context.Seller.Id);
+        var query = new FindSellerWithEventAndArticlesByUserQuery(context.Seller.Id);
         var result = await sut.Handle(query, _cancellationToken);
 
         result.IsError.ShouldBeFalse();
@@ -439,9 +457,10 @@ public sealed class SellerHandlerTests
     {
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
-        var query = new GetEventsWithSellerAndArticleCountByUserQuery(context.Seller!.IdentityId);
+        var query = new GetEventsWithSellerAndArticleCountByUserQuery();
         var result = await sut.Handle(query, _cancellationToken);
 
         result.Length.ShouldBe(1);
@@ -455,10 +474,11 @@ public sealed class SellerHandlerTests
     {
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
         await CreateArticles(scope, context.Seller!);
 
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
-        var query = new GetEventsWithSellerAndArticleCountByUserQuery(context.Seller!.IdentityId);
+        var query = new GetEventsWithSellerAndArticleCountByUserQuery();
         var result = await sut.Handle(query, _cancellationToken);
 
         result.Length.ShouldBe(1);
@@ -524,11 +544,12 @@ public sealed class SellerHandlerTests
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
         await CreateArticles(scope, context.Seller!);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddYears(1));
         context = await CreateEventAndSeller(scope);
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
-        var command = new TakeOverSellerArticlesByUserCommand(context.Seller!.IdentityId, context.Seller.Id);
+        var command = new TakeOverSellerArticlesByUserCommand(context.Seller!.Id);
         var result = await sut.Handle(command, _cancellationToken);
 
         result.IsError.ShouldBeFalse();
@@ -540,11 +561,12 @@ public sealed class SellerHandlerTests
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
         await CreateArticles(scope, context.Seller!);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddYears(1));
         context = await CreateEventAndSeller(scope);
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
-        var command = new TakeOverSellerArticlesByUserCommand(context.Seller!.IdentityId, context.Seller.Id);
+        var command = new TakeOverSellerArticlesByUserCommand(context.Seller!.Id);
         var result = await sut.Handle(command, _cancellationToken);
         result.IsError.ShouldBeFalse();
 
@@ -558,11 +580,12 @@ public sealed class SellerHandlerTests
     {
         await using var scope = _fixture.CreateScope();
         var context = await CreateEventAndSeller(scope);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddYears(1));
         context = await CreateEventAndSeller(scope);
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
-        var command = new TakeOverSellerArticlesByUserCommand(context.Seller!.IdentityId, context.Seller.Id);
+        var command = new TakeOverSellerArticlesByUserCommand(context.Seller!.Id);
         var result = await sut.Handle(command, _cancellationToken);
 
         result.IsError.ShouldBeTrue();
@@ -577,11 +600,12 @@ public sealed class SellerHandlerTests
         await CreateArticles(scope, context.Seller!);
         await CanCreateCheckout(scope, context);
         await CreateCompletedCheckout(scope, context.Seller!);
+        _mockCurrentUser.Id.Returns(context.Seller!.IdentityId);
 
         _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddYears(1));
         context = await CreateEventAndSeller(scope);
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
-        var command = new TakeOverSellerArticlesByUserCommand(context.Seller!.IdentityId, context.Seller.Id);
+        var command = new TakeOverSellerArticlesByUserCommand(context.Seller!.Id);
         var result = await sut.Handle(command, _cancellationToken);
 
         result.IsError.ShouldBeTrue();
@@ -601,7 +625,8 @@ public sealed class SellerHandlerTests
     private async Task<Guid> CreateCompletedCheckout(IServiceScope scope, Domain.Models.Seller seller)
     {
         var sut = scope.ServiceProvider.GetRequiredService<CheckoutHandler>();
-        var checkoutCommand = new CreateCheckoutByUserCommand(seller.IdentityId, seller.EventId);
+        _mockCurrentUser.Id.Returns(seller.IdentityId);
+        var checkoutCommand = new CreateCheckoutByUserCommand(seller.EventId);
         var checkoutResult = await sut.Handle(checkoutCommand, _cancellationToken);
         checkoutResult.IsError.ShouldBeFalse();
 
@@ -610,12 +635,12 @@ public sealed class SellerHandlerTests
 
         foreach (var article in articles)
         {
-            var command = new CreateCheckoutArticleByUserCommand(seller.IdentityId, checkoutResult.Value, article.Id);
+            var command = new CreateCheckoutArticleByUserCommand(checkoutResult.Value, article.Id);
             var result = await sut.Handle(command, _cancellationToken);
             result.IsError.ShouldBeFalse();
         }
 
-        var completeCommand = new CompleteCheckoutByUserCommand(seller.IdentityId, checkoutResult.Value);
+        var completeCommand = new CompleteCheckoutByUserCommand(checkoutResult.Value);
         var completeResult = await sut.Handle(completeCommand, _cancellationToken);
         completeResult.IsError.ShouldBeFalse();
 
@@ -673,10 +698,11 @@ public sealed class SellerHandlerTests
     private async Task CreateArticles(IServiceScope scope, Domain.Models.Seller seller)
     {
         var sut = scope.ServiceProvider.GetRequiredService<SellerHandler>();
+        _mockCurrentUser.Id.Returns(seller.IdentityId);
 
         foreach (var i in Enumerable.Range(1, 3))
         {
-            var c = new CreateArticleByUserCommand(seller.IdentityId, seller.Id, "foo", "bar", i);
+            var c = new CreateArticleByUserCommand(seller.Id, "foo", "bar", i);
             var r = await sut.Handle(c, _cancellationToken);
             r.IsError.ShouldBeFalse();
         }
