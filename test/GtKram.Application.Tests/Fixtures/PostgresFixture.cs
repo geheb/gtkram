@@ -43,6 +43,7 @@ public sealed class PostgresFixture : IAsyncDisposable
         {
             Database = databaseName,
             MaxPoolSize= 10,
+            Pooling = false,
         }.ConnectionString;
     }
 

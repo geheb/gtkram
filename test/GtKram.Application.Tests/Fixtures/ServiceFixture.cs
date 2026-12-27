@@ -18,6 +18,9 @@ public sealed class ServiceFixture : IAsyncDisposable
 
     public IServiceCollection Services => _services;
 
+    public IServiceProvider ServiceProvider =>
+        _serviceProvider ?? throw new InvalidOperationException("Service Provider is not initialized");
+
     public ServiceFixture(string connectionString)
     {
         var configuration = new ConfigurationBuilder()

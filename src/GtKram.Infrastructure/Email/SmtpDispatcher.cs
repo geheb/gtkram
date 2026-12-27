@@ -8,10 +8,17 @@ using MimeKit;
 internal sealed class SmtpDispatcher
 {
     private readonly SmtpConnectionOptions _connectionOptions;
+    private readonly Func<ISmtpClient> _clientFactory;
 
     public SmtpDispatcher(IOptions<SmtpConnectionOptions> options)
+        : this(options, static () => new SmtpClient())
+    {
+    }
+
+    internal SmtpDispatcher(IOptions<SmtpConnectionOptions> options, Func<ISmtpClient> clientFactory)
     {
         _connectionOptions = options.Value;
+        _clientFactory = clientFactory;
     }
 
     public async Task Send(
@@ -47,10 +54,8 @@ internal sealed class SmtpDispatcher
 
         message.Body = bodyBuilder.ToMessageBody();
 
-        using var client = new SmtpClient
-        {
-            Timeout = _connectionOptions.Timeout
-        };
+        using var client = _clientFactory();
+        client.Timeout = _connectionOptions.Timeout;
 
         await client.ConnectAsync(
             _connectionOptions.Server,

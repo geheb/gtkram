@@ -64,7 +64,7 @@ internal sealed class HostedWorker : BackgroundService
         await contextInitializer.CreateSuperAdmin();
     }
 
-    private async Task HandleEmails(CancellationToken cancellationToken)
+    internal async Task HandleEmails(CancellationToken cancellationToken)
     {
         await using var scope = _serviceScopeFactory.CreateAsyncScope();
 

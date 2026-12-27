@@ -16,4 +16,10 @@
 	  <ProjectReference Include="..\GtKram.WebApp\GtKram.WebApp.csproj" />
 	</ItemGroup>
 
+	<ItemGroup>
+	  <None Update="appsettings.*.json">
+		  <DependentUpon>appsettings.json</DependentUpon>
+	  </None>
+	</ItemGroup>
+
 </Project>
