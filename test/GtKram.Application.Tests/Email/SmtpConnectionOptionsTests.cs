@@ -24,7 +24,8 @@ public sealed class SmtpConnectionOptionsTests
                 ["Smtp:LoginName"] = "smtp-user",
                 ["Smtp:LoginPassword"] = "smtp-password",
                 ["Smtp:SecureSocketOptions"] = "StartTls",
-                ["Smtp:Timeout"] = "12345"
+                ["Smtp:Timeout"] = "12345",
+                ["Smtp:CheckCertificateRevocation"] = "true"
             })
             .Build();
 
@@ -42,6 +43,7 @@ public sealed class SmtpConnectionOptionsTests
         options.LoginPassword.ShouldBe("smtp-password");
         options.SecureSocketOptions.ShouldBe(SecureSocketOptions.StartTls);
         options.Timeout.ShouldBe(12345);
+        options.CheckCertificateRevocation.ShouldBeTrue();
     }
 
     [TestMethod]
@@ -67,5 +69,6 @@ public sealed class SmtpConnectionOptionsTests
 
         options.SecureSocketOptions.ShouldBe(SecureSocketOptions.Auto);
         options.Timeout.ShouldBe(30_000);
+        options.CheckCertificateRevocation.ShouldBeFalse();
     }
 }

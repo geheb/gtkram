@@ -56,6 +56,7 @@ internal sealed class SmtpDispatcher
 
         using var client = _clientFactory();
         client.Timeout = _connectionOptions.Timeout;
+        client.CheckCertificateRevocation = _connectionOptions.CheckCertificateRevocation;
 
         await client.ConnectAsync(
             _connectionOptions.Server,

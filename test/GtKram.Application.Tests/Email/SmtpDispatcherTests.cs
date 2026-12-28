@@ -141,6 +141,25 @@ public sealed class SmtpDispatcherTests
     }
 
     [TestMethod]
+    public async Task Send_AppliesCheckCertificateRevocationOption()
+    {
+        var options = CreateOptions();
+        options.CheckCertificateRevocation = true;
+        var dispatcher = CreateDispatcher(options);
+
+        await dispatcher.Send(
+            "recipient@example.test",
+            "Subject",
+            "<p>Body</p>",
+            null,
+            null,
+            null,
+            CancellationToken.None);
+
+        _client.Received(1).CheckCertificateRevocation = true;
+    }
+
+    [TestMethod]
     public async Task Send_WithLogin_AuthenticatesBeforeSending()
     {
         var options = CreateOptions();

@@ -12,4 +12,5 @@ internal sealed class SmtpConnectionOptions
     public required string LoginPassword { get; set; }
     public SecureSocketOptions SecureSocketOptions { get; set; } = SecureSocketOptions.Auto;
     public int Timeout { get; set; } = 30_000;
+    public bool CheckCertificateRevocation { get; set; }
 }
