@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.MyBazaars;
 
 [Node("Artikel bearbeiten", FromPage = typeof(ArticlesModel))]
-[Authorize(Roles = "seller")]
+[Authorize(Roles = "SELLER")]
 public sealed class EditArticleModel : PageModel
 {
     private readonly TimeProvider _timeProvider;
@@ -33,7 +33,7 @@ public sealed class EditArticleModel : PageModel
 
     public async Task OnGetAsync(Guid sellerId, Guid id, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new FindArticleByUserQuery(User.GetId(), id), cancellationToken);
+        var result = await _mediator.Send(new FindArticleByUserQuery(id), cancellationToken);
         if (result.IsError)
         {
             IsDisabled = true;
@@ -73,7 +73,7 @@ public sealed class EditArticleModel : PageModel
             return Page();
         }
 
-        var command = Input.ToUpdateCommand(User.GetId(), id);
+        var command = Input.ToUpdateCommand(id);
         var result = await _mediator.Send(command, cancellationToken);
         if (result.IsError)
         {

@@ -32,4 +32,10 @@ public static class Identity
 
     public static Error PasswordDoesNotMeetRequirements { get; } =
         Error.Validation($"{_prefix}.password.requirements", "Das Passwort entspricht nicht den Anforderungen.");
+
+    public static Error Forbidden { get; } =
+        Error.Forbidden($"{_prefix}.forbidden", "Keine Berechtigung vorhanden.");
+
+    public static Error Unauthorized { get; } =
+        Error.Unauthorized($"{_prefix}.unauthorized", "Keine Autorisierung vorhanden.");
 }

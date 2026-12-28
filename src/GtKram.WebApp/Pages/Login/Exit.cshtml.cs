@@ -1,5 +1,4 @@
 using GtKram.Application.UseCases.User.Commands;
-using GtKram.Application.UseCases.User.Extensions;
 using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +15,7 @@ public sealed class ExitModel : PageModel
 
     public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken)
     {
-        await _mediator.Send(new SignOutCommand(User.GetId()), cancellationToken);
+        await _mediator.Send(new SignOutCommand(), cancellationToken);
         return LocalRedirect("/");
     }
 }

@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.Checkouts;
 
 [Node("Kassenvorgänge", FromPage = typeof(IndexModel))]
-[Authorize(Roles = "manager,admin")]
+[Authorize(Roles = "MANAGER,ADMIN")]
 public sealed class CheckoutModel : PageModel
 {
     private readonly TimeProvider _timeProvider;

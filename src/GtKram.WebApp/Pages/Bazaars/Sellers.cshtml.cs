@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.Bazaars;
 
 [Node("Registrierungen", FromPage = typeof(IndexModel))]
-[Authorize(Roles = "manager,admin", Policy = Policies.TwoFactorAuth)]
+[Authorize(Roles = "MANAGER,ADMIN", Policy = Policies.TwoFactorAuth)]
 public sealed class SellersModel : PageModel
 {
     private readonly TimeProvider _timeProvider;

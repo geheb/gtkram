@@ -12,7 +12,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.MyCheckouts;
 
 [Node("Artikel anlegen", FromPage = typeof(ArticlesModel))]
-[Authorize(Roles = "checkout")]
+[Authorize(Roles = "CHECKOUT")]
 public sealed class ArticleAddModel : PageModel
 {
     private readonly TimeProvider _timeProvider;
@@ -60,7 +60,7 @@ public sealed class ArticleAddModel : PageModel
         }
 
         var result = await _mediator.Send(
-            new CreateCheckoutArticleManuallyByUserCommand(User.GetId(), id, Input.SellerNumber!.Value, Input.LabelNumber!.Value),
+            new CreateCheckoutArticleManuallyByUserCommand(id, Input.SellerNumber!.Value, Input.LabelNumber!.Value),
             cancellationToken);
 
         if (result.IsError)

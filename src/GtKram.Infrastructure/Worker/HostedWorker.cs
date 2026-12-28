@@ -1,12 +1,11 @@
-using Dapper;
 using FluentMigrator.Runner;
+using GtKram.Application.Services;
 using GtKram.Infrastructure.Database;
 using GtKram.Infrastructure.Email;
 using GtKram.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using System.Net.Mail;
 
 namespace GtKram.Infrastructure.Worker;
 
@@ -26,6 +25,13 @@ internal sealed class HostedWorker : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await HandleMigration(stoppingToken);
+
+        await using (var scope = _serviceScopeFactory.CreateAsyncScope())
+        {
+            var migration = scope.ServiceProvider.GetRequiredService<SqliteMigration>();
+            await migration.Execute(stoppingToken);
+        }
+
         await HandleSuperUser();
 
         while (!stoppingToken.IsCancellationRequested)
@@ -40,7 +46,7 @@ internal sealed class HostedWorker : BackgroundService
     {
         await using var scope = _serviceScopeFactory.CreateAsyncScope();
 
-        var dbContext = scope.ServiceProvider.GetRequiredService<SQLiteDbContext>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ISqlContext>();
         var connection = await dbContext.GetConnection(cancellationToken);
 
         var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
@@ -49,10 +55,6 @@ internal sealed class HostedWorker : BackgroundService
             _logger.LogInformation("Run database migration ...");
             runner.MigrateUp();
         }
-
-        await connection.ExecuteAsync("REINDEX;");
-        await connection.ExecuteAsync("VACUUM;");
-        await connection.ExecuteAsync("ANALYZE;");
     }
 
     private async Task HandleSuperUser()
@@ -62,7 +64,7 @@ internal sealed class HostedWorker : BackgroundService
         await contextInitializer.CreateSuperAdmin();
     }
 
-    private async Task HandleEmails(CancellationToken cancellationToken)
+    internal async Task HandleEmails(CancellationToken cancellationToken)
     {
         await using var scope = _serviceScopeFactory.CreateAsyncScope();
 
@@ -75,13 +77,14 @@ internal sealed class HostedWorker : BackgroundService
         {
             try
             {
-                Attachment? attachment = null;
-                if (model.AttachmentBlob?.Length > 0)
-                {
-                    attachment = new(new MemoryStream(model.AttachmentBlob), model.AttachmentName, model.AttachmentMimeType);
-                }
-
-                await smtpDispatcher.Send(model.Recipient, model.Subject, model.Body, attachment);
+                await smtpDispatcher.Send(
+                    model.Recipient,
+                    model.Subject,
+                    model.Body,
+                    model.AttachmentBlob,
+                    model.AttachmentName,
+                    model.AttachmentMimeType,
+                    cancellationToken);
 
                 var result = await emailQueueRepository.UpdateSent(model.Id, cancellationToken);
                 if (result.IsError)
@@ -91,7 +94,11 @@ internal sealed class HostedWorker : BackgroundService
                         string.Join(",", result.Errors.Select(e => $"{e.Code}:{e.Description}")));
                 }
             }
-            catch (SmtpException ex)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
             {
                 _logger.LogError(ex, "Emailversand {Id} fehlgeschlagen.", model.Id);
             }

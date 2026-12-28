@@ -13,7 +13,7 @@ public sealed class EventConverter
     }
 
     public bool IsExpired(Event model, TimeProvider timeProvider) =>
-        _dateTimeConverter.ToLocal(timeProvider.GetUtcNow()) > model.End;
+        _dateTimeConverter.ToLocal(timeProvider.GetUtcNow()) > model.End.AddDays(1);
 
     public bool IsEditArticlesExpired(Event model, TimeProvider timeProvider) =>
         model.EditArticleEnd is not null &&

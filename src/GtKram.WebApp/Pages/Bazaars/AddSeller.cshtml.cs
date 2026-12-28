@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.Bazaars;
 
 [Node("Verkäufer anlegen", FromPage = typeof(SellersModel))]
-[Authorize(Roles = "manager,admin")]
+[Authorize(Roles = "MANAGER,ADMIN")]
 public sealed class AddSellerModel : PageModel
 {
     private readonly TimeProvider _timeProvider;

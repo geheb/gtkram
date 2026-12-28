@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace GtKram.WebApp.Pages.Bazaars;
 
-[Authorize(Roles = "manager,admin")]
+[Authorize(Roles = "MANAGER,ADMIN")]
 public sealed class PrintSellerArticlesModel : PageModel
 {
     private readonly IMediator _mediator;

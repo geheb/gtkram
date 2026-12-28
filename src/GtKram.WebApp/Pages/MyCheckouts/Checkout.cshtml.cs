@@ -13,7 +13,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.MyCheckouts;
 
 [Node("Kassenvorgänge", FromPage = typeof(IndexModel))]
-[Authorize(Roles = "checkout")]
+[Authorize(Roles = "CHECKOUT")]
 public sealed class CheckoutModel : PageModel
 {
     private readonly TimeProvider _timeProvider;
@@ -35,7 +35,7 @@ public sealed class CheckoutModel : PageModel
 
     public async Task<IActionResult> OnGetCreateAsync(Guid eventId, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new CreateCheckoutByUserCommand(User.GetId(), eventId), cancellationToken);
+        var result = await _mediator.Send(new CreateCheckoutByUserCommand(eventId), cancellationToken);
         if (result.IsError)
         {
             ModelState.AddError(result.Errors);
@@ -48,7 +48,7 @@ public sealed class CheckoutModel : PageModel
 
     private async Task UpdateView(Guid eventId, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new GetCheckoutWithTotalsAndEventByUserQuery(User.GetId(), eventId), cancellationToken);
+        var result = await _mediator.Send(new GetCheckoutWithTotalsAndEventByUserQuery(eventId), cancellationToken);
         if (result.IsError)
         {
             ModelState.AddError(result.Errors);

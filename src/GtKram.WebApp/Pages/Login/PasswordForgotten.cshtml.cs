@@ -1,5 +1,4 @@
 using GtKram.Application.UseCases.User.Commands;
-using GtKram.Application.UseCases.User.Extensions;
 using GtKram.Infrastructure.AspNetCore.Annotations;
 using GtKram.Infrastructure.AspNetCore.Extensions;
 using Mediator;
@@ -12,7 +11,7 @@ using System.ComponentModel.DataAnnotations;
 namespace GtKram.WebApp.Pages.Login;
 
 [AllowAnonymous]
-[EnableRateLimiting(Infrastructure.Security.RateLimitPolicies.Login)]
+[EnableRateLimiting(Infrastructure.Security.RateLimitPolicies.Confirm)]
 public sealed class PasswordForgottenModel : PageModel
 {
     private readonly IMediator _mediator;
@@ -44,7 +43,7 @@ public sealed class PasswordForgottenModel : PageModel
 
         if (!ModelState.IsValid) return Page();
 
-        var callbackUrl = Url.PageLink("/Login/ConfirmResetPassword", values: new { id = User.GetId(), token = string.Empty });
+        var callbackUrl = Url.PageLink("/Login/ConfirmResetPassword", values: new { id = string.Empty, token = string.Empty });
 
         await _mediator.Send(new SendResetPasswordCommand(Email!, callbackUrl!), cancellationToken);
 

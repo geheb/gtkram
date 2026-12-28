@@ -1,3 +1,4 @@
+using GtKram.Application.Services;
 using GtKram.Application.UseCases.User.Commands;
 using GtKram.Application.UseCases.User.Extensions;
 using GtKram.Infrastructure.AspNetCore.Annotations;
@@ -16,6 +17,7 @@ namespace GtKram.WebApp.Pages.MyAccount;
 public sealed class ChangeEmailModel : PageModel
 {
     private readonly IMediator _mediator;
+    private readonly ICurrentUser _currentUser;
 
     [Display(Name = "Aktuelle E-Mail-Adresse")]
     public string? CurrentEmail { get; set; }
@@ -28,25 +30,26 @@ public sealed class ChangeEmailModel : PageModel
     [RequiredField, PasswordLengthField(MinimumLength = 8)]
     public string? CurrentPassword { get; set; }
 
-    public ChangeEmailModel(IMediator mediator)
+    public ChangeEmailModel(IMediator mediator, ICurrentUser currentUser)
     {
         _mediator = mediator;
+        _currentUser = currentUser;
     }
 
     public void OnGet()
     {
-        CurrentEmail = User.GetEmail();
+        CurrentEmail = _currentUser.Email;
     }
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
-        CurrentEmail = User.GetEmail();
+        CurrentEmail = _currentUser.Email;
 
         if (!ModelState.IsValid) return Page();
 
-        var callbackUrl = Url.PageLink("/Login/ConfirmChangeEmail", values: new { id = User.GetId(), token = string.Empty, email = NewEmail });
+        var callbackUrl = Url.PageLink("/Login/ConfirmChangeEmail", values: new { id = string.Empty, token = string.Empty, email = NewEmail });
 
-        var result = await _mediator.Send(new SendChangeEmailCommand(User.GetId(), NewEmail!, CurrentPassword!, callbackUrl!), cancellationToken);
+        var result = await _mediator.Send(new SendChangeEmailCommand(NewEmail!, CurrentPassword!, callbackUrl!), cancellationToken);
 
         if (result.IsError)
         {

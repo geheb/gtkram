@@ -14,7 +14,7 @@ namespace GtKram.WebApp.Pages.Plannings;
 
 
 [Node("Zeitplan bearbeiten", FromPage = typeof(SchedulesModel))]
-[Authorize(Roles = "manager,admin")]
+[Authorize(Roles = "MANAGER,ADMIN", Policy = Policies.TwoFactorAuth)]
 public sealed class EditScheduleModel : PageModel
 {
     private TimeProvider _timeProvider;

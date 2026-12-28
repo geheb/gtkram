@@ -1,7 +1,6 @@
 using ErrorOr;
 using GtKram.Application.Services;
 using GtKram.Application.UseCases.User.Commands;
-using GtKram.Application.UseCases.User.Extensions;
 using GtKram.Application.UseCases.User.Queries;
 using GtKram.Domain.Repositories;
 using Mediator;
@@ -14,23 +13,23 @@ internal sealed class UserHandler :
     IQueryHandler<FindUserByIdQuery, ErrorOr<Domain.Models.User>>,
     ICommandHandler<CreateUserCommand, ErrorOr<Guid>>,
     ICommandHandler<UpdateUserCommand, ErrorOr<Success>>,
+    ICommandHandler<UpdateCurrentUserCommand, ErrorOr<Success>>,
     ICommandHandler<RemoveUserCommand, ErrorOr<Success>>
 {
-    private readonly IdentityErrorDescriber _errorDescriber;
-    private readonly IMediator _mediator;
+    private readonly ICurrentUser _currentUser;
+    private readonly UserService _userService;
     private readonly IUsers _users;
-    private readonly IEmailValidator _emailValidatorService;
 
     public UserHandler(
         IdentityErrorDescriber errorDescriber,
-        IMediator mediator,
+        ICurrentUser currentUser,
+        UserService userService,
         IUsers users, 
         IEmailValidator emailValidatorService)
     {
-        _errorDescriber = errorDescriber;
-        _mediator = mediator;
+        _currentUser = currentUser;
+        _userService = userService;
         _users = users;
-        _emailValidatorService = emailValidatorService;
     }
 
     public async ValueTask<Domain.Models.User[]> Handle(GetAllUsersQuery query, CancellationToken cancellationToken)
@@ -45,41 +44,22 @@ internal sealed class UserHandler :
         return result;
     }
 
-    public async ValueTask<ErrorOr<Guid>> Handle(CreateUserCommand command, CancellationToken cancellationToken)
+    public ValueTask<ErrorOr<Guid>> Handle(CreateUserCommand command, CancellationToken cancellationToken) =>
+        _userService.Create(command, cancellationToken);
+
+    public ValueTask<ErrorOr<Success>> Handle(UpdateUserCommand command, CancellationToken cancellationToken) =>
+        _userService.Update(command.Id, command.Name, command.Roles, cancellationToken);
+
+    public async ValueTask<ErrorOr<Success>> Handle(UpdateCurrentUserCommand command, CancellationToken cancellationToken)
     {
-        if (!await _emailValidatorService.Validate(command.Email, cancellationToken))
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
         {
-            return _errorDescriber.InvalidEmail(command.Email).ToError();
+            return Domain.Errors.Identity.Unauthorized;
         }
-        
-        var idResult = await _users.Create(command.Name, command.Email, command.Roles, cancellationToken);
-        if (idResult.IsError)
-        {
-            return idResult;
-        }
-
-        var result = await _mediator.Send(new SendConfirmRegistrationCommand(idResult.Value, command.CallbackUrl), cancellationToken);
-        if (result.IsError)
-        {
-            return result.Errors;
-        }
-
-        return idResult;
+        return await _userService.Update(currentUserId.Value, command.Name, null, cancellationToken);
     }
 
-    public async ValueTask<ErrorOr<Success>> Handle(UpdateUserCommand command, CancellationToken cancellationToken)
-    {
-        var result = await _users.Update(command.Id, command.Name, command.Roles, cancellationToken);
-        return result;
-    }
-
-    public async ValueTask<ErrorOr<Success>> Handle(RemoveUserCommand command, CancellationToken cancellationToken)
-    {
-        var result = await _users.Delete(command.Id, cancellationToken);
-        if (result.IsError)
-        {
-            result = await _users.Disable(command.Id, cancellationToken);
-        }
-        return result;
-    }
+    public ValueTask<ErrorOr<Success>> Handle(RemoveUserCommand command, CancellationToken cancellationToken) =>
+        _userService.Remove(command.Id, cancellationToken);
 }

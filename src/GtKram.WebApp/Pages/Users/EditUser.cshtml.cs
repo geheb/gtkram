@@ -1,3 +1,4 @@
+using GtKram.Application.Services;
 using GtKram.Application.UseCases.User.Commands;
 using GtKram.Application.UseCases.User.Queries;
 using GtKram.Infrastructure.AspNetCore.Extensions;
@@ -10,7 +11,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.Users;
 
 [Node("Benutzer bearbeiten", FromPage = typeof(IndexModel))]
-[Authorize(Roles = "manager,admin", Policy = Policies.TwoFactorAuth)]
+[Authorize(Roles = "MANAGER,ADMIN", Policy = Policies.TwoFactorAuth)]
 public sealed class EditUserModel : PageModel
 {
     private readonly IMediator _mediator;

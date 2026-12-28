@@ -40,10 +40,10 @@ public sealed class EditTwoFactorModel : PageModel
 
     public async Task OnGetAsync(CancellationToken cancellationToken)
     {
-        var result2fa = await _mediator.Send(new GetOtpQuery(User.GetId()), cancellationToken);
+        var result2fa = await _mediator.Send(new GetOtpQuery(), cancellationToken);
         if (result2fa.IsError)
         {
-            result2fa = await _mediator.Send(new CreateOtpCommand(User.GetId()), cancellationToken);
+            result2fa = await _mediator.Send(new CreateOtpCommand(), cancellationToken);
         }
 
         if (result2fa.IsError)
@@ -61,7 +61,7 @@ public sealed class EditTwoFactorModel : PageModel
 
     public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken)
     {
-        var result2fa = await _mediator.Send(new GetOtpQuery(User.GetId()), cancellationToken);
+        var result2fa = await _mediator.Send(new GetOtpQuery(), cancellationToken);
         if (result2fa.IsError)
         {
             ModelState.AddError(result2fa.Errors);
@@ -76,11 +76,11 @@ public sealed class EditTwoFactorModel : PageModel
         ErrorOr<Success> result;
         if (IsTwoFactorEnabled)
         {
-            result = await _mediator.Send(new DisableOtpCommand(User.GetId(), Code!), cancellationToken);
+            result = await _mediator.Send(new DisableOtpCommand(Code!), cancellationToken);
         }
         else
         {
-            result = await _mediator.Send(new EnableOtpCommand(User.GetId(), Code!), cancellationToken);
+            result = await _mediator.Send(new EnableOtpCommand(Code!), cancellationToken);
         }
 
         if (result.IsError)

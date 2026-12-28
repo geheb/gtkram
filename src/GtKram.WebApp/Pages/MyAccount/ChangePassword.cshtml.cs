@@ -39,7 +39,7 @@ public sealed class ChangePasswordModel : PageModel
     {
         if (!ModelState.IsValid) return Page();
 
-        var result = await _mediator.Send(new ChangePasswordCommand(User.GetId(), CurrentPassword!, NewPassword!), cancellationToken);
+        var result = await _mediator.Send(new ChangePasswordCommand(CurrentPassword!, NewPassword!), cancellationToken);
 
         if (result.IsError)
         {

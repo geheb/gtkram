@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace GtKram.WebApp.Pages.Bazaars;
 
 [Node("Anlegen", FromPage = typeof(IndexModel))]
-[Authorize(Roles = "manager,admin")]
+[Authorize(Roles = "MANAGER,ADMIN")]
 public sealed class AddModel : PageModel
 {
     private readonly IMediator _mediator;

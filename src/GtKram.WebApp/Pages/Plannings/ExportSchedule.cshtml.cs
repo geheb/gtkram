@@ -2,13 +2,14 @@ using GtKram.Application.Converter;
 using GtKram.Application.UseCases.Bazaar.Queries;
 using GtKram.Application.UseCases.User.Queries;
 using GtKram.Domain.Models;
+using GtKram.Infrastructure.AspNetCore.Routing;
 using Mediator;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace GtKram.WebApp.Pages.Plannings;
 
-[Authorize(Roles = "manager,admin")]
+[Authorize(Roles = "MANAGER,ADMIN", Policy = Policies.TwoFactorAuth)]
 public sealed class ExportScheduleModel : PageModel
 {
     private IMediator _mediator;

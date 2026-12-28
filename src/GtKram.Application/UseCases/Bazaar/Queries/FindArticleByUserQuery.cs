@@ -4,4 +4,4 @@ using Mediator;
 
 namespace GtKram.Application.UseCases.Bazaar.Queries;
 
-public record struct FindArticleByUserQuery(Guid UserId, Guid ArticleId) : IQuery<ErrorOr<ArticleWithEvent>>;
+public record struct FindArticleByUserQuery(Guid ArticleId) : IQuery<ErrorOr<ArticleWithEvent>>;

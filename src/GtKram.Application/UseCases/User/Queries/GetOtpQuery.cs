@@ -4,4 +4,4 @@ using Mediator;
 
 namespace GtKram.Application.UseCases.User.Queries;
 
-public record struct GetOtpQuery(Guid Id) : IQuery<ErrorOr<UserOtp>>;
+public record struct GetOtpQuery : IQuery<ErrorOr<UserOtp>>;

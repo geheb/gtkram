@@ -1,3 +1,4 @@
+using GtKram.Application.Services;
 using GtKram.Infrastructure.AspNetCore.Extensions;
 using GtKram.Infrastructure.AspNetCore.Routing;
 using Mediator;
@@ -8,13 +9,14 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.Users;
 
 [Node("Benutzer anlegen", FromPage = typeof(IndexModel))]
-[Authorize(Roles = "manager,admin", Policy = Policies.TwoFactorAuth)]
+[Authorize(Roles = "MANAGER,ADMIN", Policy = Policies.TwoFactorAuth)]
 public sealed class CreateUserModel : PageModel
 {
     private readonly IMediator _mediator;
 
     [BindProperty]
     public CreateUserInput Input { get; set; } = new();
+
 
     public CreateUserModel(IMediator mediator)
     {

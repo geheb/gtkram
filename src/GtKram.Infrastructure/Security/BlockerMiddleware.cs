@@ -26,8 +26,7 @@ public sealed class BlockerMiddleware
         }
 
         var blacklist = context.RequestServices.GetRequiredService<BlacklistCache>();
-        string? userAgent = context.Request.Headers.UserAgent;
-        var trackedItem = blacklist.Get(address, userAgent);
+        var trackedItem = blacklist.Get(address);
         if (trackedItem?.IsSuspicious == true)
         {
             await CreateBannedResponse(context);
@@ -41,13 +40,21 @@ public sealed class BlockerMiddleware
         {
             if (trackedItem is not null)
             {
-                blacklist.Update(address, userAgent, false);
+                blacklist.Update(address, false);
             }
             else
             {
                 var checker = context.RequestServices.GetRequiredService<IpReputationChecker>();
-                var isListed = await checker.IsListed(address);
-                blacklist.Update(address, userAgent, isListed);
+                bool isListed;
+                try
+                {
+                    isListed = await checker.IsListed(address, context.RequestAborted);
+                }
+                catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+                {
+                    return;
+                }
+                blacklist.Update(address, isListed);
             }
         }
     }

@@ -1,5 +1,7 @@
 [Unit]
 Description=GT Kram
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 WorkingDirectory=/opt/gtkram/
@@ -7,11 +9,37 @@ ExecStart=/opt/gtkram/GtKram.WebApp --urls http://localhost:5000
 Restart=always
 RestartSec=60
 KillSignal=SIGINT
+TimeoutStopSec=30
 SyslogIdentifier=gtkram
 User=gtkram
+Group=gtkram
 Environment=ASPNETCORE_ENVIRONMENT=Production
 Environment=DOTNET_PRINT_TELEMETRY_MESSAGE=false
 Environment=DOTNET_CLI_TELEMETRY_OPTOUT=1
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ReadWritePaths=/opt/gtkram/.dataprotection /opt/gtkram/.logs /opt/gtkram/.database
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0077
 
 [Install]
 WantedBy=multi-user.target

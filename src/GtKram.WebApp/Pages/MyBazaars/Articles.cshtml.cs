@@ -14,7 +14,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 namespace GtKram.WebApp.Pages.MyBazaars;
 
 [Node("Artikel", FromPage = typeof(IndexModel))]
-[Authorize(Roles = "seller")]
+[Authorize(Roles = "SELLER")]
 public sealed class ArticlesModel : PageModel
 {
     private readonly TimeProvider _timeProvider;
@@ -44,7 +44,7 @@ public sealed class ArticlesModel : PageModel
 
     public async Task OnGetAsync(Guid sellerId, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new FindSellerWithEventAndArticlesByUserQuery(User.GetId(), sellerId), cancellationToken);
+        var result = await _mediator.Send(new FindSellerWithEventAndArticlesByUserQuery(sellerId), cancellationToken);
         if (result.IsError)
         {
             ModelState.AddError(result.Errors);
@@ -81,13 +81,13 @@ public sealed class ArticlesModel : PageModel
 
     public async Task<IActionResult> OnPostDeleteAsync(Guid id, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new DeleteArticleByUserCommand(User.GetId(), id), cancellationToken);
+        var result = await _mediator.Send(new DeleteArticleByUserCommand(id), cancellationToken);
         return new JsonResult(!result.IsError);
     }
 
     public async Task<IActionResult> OnPostTakeOverArticlesAsync(Guid sellerId, CancellationToken cancellationToken)
     {
-        var result = await _mediator.Send(new TakeOverSellerArticlesByUserCommand(User.GetId(), sellerId), cancellationToken);
+        var result = await _mediator.Send(new TakeOverSellerArticlesByUserCommand(sellerId), cancellationToken);
         return new JsonResult(!result.IsError);
     }
 }

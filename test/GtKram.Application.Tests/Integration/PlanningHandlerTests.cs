@@ -1,9 +1,8 @@
-using FluentMigrator.Runner;
+using GtKram.Application.Tests.Fixtures;
 using GtKram.Application.UseCases.Bazaar.Commands;
 using GtKram.Application.UseCases.Bazaar.Queries;
 using GtKram.Domain.Models;
 using GtKram.Domain.Repositories;
-using GtKram.Infrastructure.Repositories;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
@@ -14,31 +13,28 @@ namespace GtKram.Application.Tests.Integration;
 [TestClass]
 public sealed class PlanningHandlerTests
 {
-    private readonly ServiceFixture _fixture = new();
-    private IServiceProvider _serviceProvider = null!;
+    private ServiceFixture _fixture = null!;
     private TimeProvider _mockTimeProvider = null!;
     private CancellationToken _cancellationToken;
+    private record Context(Planning[] Plannings, Event Event);
 
     public PlanningHandlerTests(TestContext context)
     {
-        _cancellationToken = context.CancellationTokenSource.Token;
+        _cancellationToken = context.CancellationToken;
     }
 
     [TestInitialize]
     public async Task Init()
     {
+        _fixture = new(await PostgresFixture.Instance.CreateDatabase());
+
         _mockTimeProvider = Substitute.For<TimeProvider>();
         _mockTimeProvider.GetUtcNow().Returns(_ => DateTimeOffset.UtcNow);
 
         _fixture.Services.AddSingleton(_mockTimeProvider);
-        _fixture.Services.AddScoped<IEvents, Events>();
-        _fixture.Services.AddScoped<IPlannings, Plannings>();
+        _fixture.Build();
 
-        _serviceProvider = _fixture.Build();
-
-        await using var scope = _serviceProvider.CreateAsyncScope();
-        var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
-        runner.MigrateUp();
+        await _fixture.MigrateDb(_cancellationToken);
     }
 
     [TestCleanup]
@@ -50,7 +46,7 @@ public sealed class PlanningHandlerTests
     [TestMethod]
     public async Task CreatePlanningCommand_IsSuccess()
     {
-        await using var scope = _serviceProvider.CreateAsyncScope();
+        await using var scope = _fixture.CreateScope();
 
         var eventRepo = scope.ServiceProvider.GetRequiredService<IEvents>();
         var eventId = (await eventRepo.Create(TestData.CreateEvent(_mockTimeProvider.GetUtcNow()), _cancellationToken)).Value;
@@ -72,41 +68,41 @@ public sealed class PlanningHandlerTests
     [TestMethod]
     public async Task GetPlanningsQuery_IsSuccess()
     {
-        await using var scope = _serviceProvider.CreateAsyncScope();
+        await using var scope = _fixture.CreateScope();
 
-        var plannings = await CreatePlannings(scope);
+        var context = await CreatePlannings(scope);
 
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
-        var result = await sut.Send(new GetPlanningsQuery(plannings[0].EventId), _cancellationToken);
+        var result = await sut.Send(new GetPlanningsQuery(context.Plannings[0].EventId), _cancellationToken);
         result.Length.ShouldBe(2);
     }
 
     [TestMethod]
     public async Task UpdatePlanningCommand_IsSuccess()
     {
-        await using var scope = _serviceProvider.CreateAsyncScope();
+        await using var scope = _fixture.CreateScope();
 
-        var plannings = await CreatePlannings(scope);
-        plannings[0].From = new TimeOnly(8, 0);
+        var context = await CreatePlannings(scope);
+        context.Plannings[0].From = new TimeOnly(8, 0);
 
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
-        var result = await sut.Send(new UpdatePlanningCommand(plannings[0]), _cancellationToken);
+        var result = await sut.Send(new UpdatePlanningCommand(context.Plannings[0]), _cancellationToken);
         result.IsError.ShouldBeFalse();
     }
 
     [TestMethod]
     public async Task EventExpired_UpdatePlanningCommand_IsFailed()
     {
-        await using var scope = _serviceProvider.CreateAsyncScope();
+        await using var scope = _fixture.CreateScope();
 
-        var plannings = await CreatePlannings(scope);
+        var context = await CreatePlannings(scope);
 
-        _mockTimeProvider.GetUtcNow().Returns(DateTimeOffset.UtcNow.AddDays(3));
+        _mockTimeProvider.GetUtcNow().Returns(context.Event.End.AddDays(1).AddSeconds(1));
         
-        plannings[0].From = new TimeOnly(8, 0);
+        context.Plannings[0].From = new TimeOnly(8, 0);
 
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
-        var result = await sut.Send(new UpdatePlanningCommand(plannings[0]), _cancellationToken);
+        var result = await sut.Send(new UpdatePlanningCommand(context.Plannings[0]), _cancellationToken);
         result.IsError.ShouldBeTrue();
         result.FirstError.ShouldBe(Domain.Errors.Event.Expired);
     }
@@ -114,28 +110,29 @@ public sealed class PlanningHandlerTests
     [TestMethod]
     public async Task ValidationFrom_UpdatePlanningCommand_IsFailed()
     {
-        await using var scope = _serviceProvider.CreateAsyncScope();
+        await using var scope = _fixture.CreateScope();
 
-        var plannings = await CreatePlannings(scope);
+        var context = await CreatePlannings(scope);
 
-        plannings[0].From = new TimeOnly(18, 0);
+        context.Plannings[0].From = new TimeOnly(18, 0);
 
         var sut = scope.ServiceProvider.GetRequiredService<IMediator>();
-        var result = await sut.Send(new UpdatePlanningCommand(plannings[0]), _cancellationToken);
+        var result = await sut.Send(new UpdatePlanningCommand(context.Plannings[0]), _cancellationToken);
         result.IsError.ShouldBeTrue();
         result.FirstError.ShouldBe(Domain.Errors.Planning.ValidationFromBeforeToFailed);
     }
 
-    private async Task<Planning[]> CreatePlannings(AsyncServiceScope scope)
+    private async Task<Context> CreatePlannings(AsyncServiceScope scope)
     {
         var eventRepo = scope.ServiceProvider.GetRequiredService<IEvents>();
-        var eventId = (await eventRepo.Create(TestData.CreateEvent(_mockTimeProvider.GetUtcNow()), _cancellationToken)).Value;
+        var @event = TestData.CreateEvent(_mockTimeProvider.GetUtcNow());
+        @event.Id = (await eventRepo.Create(@event, _cancellationToken)).Value;
 
         var planningsRepo = scope.ServiceProvider.GetRequiredService<IPlannings>();
 
         var planning = new Planning
         {
-            EventId = eventId,
+            EventId = @event.Id,
             Name = "planning 1",
             Date = _mockTimeProvider.GetUtcNow(),
             From = new TimeOnly(9, 0),
@@ -146,7 +143,7 @@ public sealed class PlanningHandlerTests
 
         planning = new Planning
         {
-            EventId = eventId,
+            EventId = @event.Id,
             Name = "planning 2",
             Date = _mockTimeProvider.GetUtcNow(),
             From = new TimeOnly(12, 0),
@@ -155,7 +152,9 @@ public sealed class PlanningHandlerTests
 
         await planningsRepo.Create(planning, _cancellationToken);
 
-        return await planningsRepo.GetAll(_cancellationToken);
+        var plannings = await planningsRepo.GetAll(_cancellationToken);
+
+        return new(plannings, @event);
     }
 
 }

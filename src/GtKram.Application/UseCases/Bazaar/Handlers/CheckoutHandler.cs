@@ -1,5 +1,6 @@
 using ErrorOr;
 using GtKram.Application.Converter;
+using GtKram.Application.Services;
 using GtKram.Application.UseCases.Bazaar.Commands;
 using GtKram.Application.UseCases.Bazaar.Models;
 using GtKram.Application.UseCases.Bazaar.Queries;
@@ -14,6 +15,7 @@ internal sealed class CheckoutHandler :
     IQueryHandler<GetCheckoutWithTotalsAndEventQuery, ErrorOr<CheckoutWithTotalsAndEvent>>,
     IQueryHandler<GetArticlesWithCheckoutAndEventQuery, ErrorOr<ArticlesWithCheckoutAndEvent>>,
     IQueryHandler<FindCheckoutTotalQuery, ErrorOr<CheckoutTotal>>,
+    IQueryHandler<FindCheckoutTotalByUserQuery, ErrorOr<CheckoutTotal>>,
     IQueryHandler<GetEventWithCheckoutCountByUserQuery, EventWithCheckoutCount[]>,
     IQueryHandler<GetCheckoutWithTotalsAndEventByUserQuery, ErrorOr<CheckoutWithTotalsAndEvent>>,
     IQueryHandler<GetArticlesWithCheckoutAndEventByUserQuery, ErrorOr<ArticlesWithCheckoutAndEvent>>,
@@ -29,6 +31,7 @@ internal sealed class CheckoutHandler :
     ICommandHandler<CreateCheckoutArticleManuallyByUserCommand, ErrorOr<Success>>
 {
     private readonly TimeProvider _timeProvider;
+    private readonly ICurrentUser _currentUser;
     private readonly IUsers _users;
     private readonly IEvents _events;
     private readonly ISellers _sellers;
@@ -38,6 +41,7 @@ internal sealed class CheckoutHandler :
 
     public CheckoutHandler(
         TimeProvider timeProvider,
+        ICurrentUser currentUser,
         IUsers users,
         IEvents events,
         ISellers sellers,
@@ -46,6 +50,7 @@ internal sealed class CheckoutHandler :
         IArticles articles)
     {
         _timeProvider = timeProvider;
+        _currentUser = currentUser;
         _users = users;
         _events = events;
         _sellers = sellers;
@@ -68,16 +73,6 @@ internal sealed class CheckoutHandler :
             return new CheckoutWithTotalsAndEvent([], @event.Value);
         }
 
-        Dictionary<Guid, Article> articlesById = [];
-        {
-            var ids = checkouts.SelectMany(c => c.ArticleIds).ToArray();
-            if (ids.Length > 0)
-            {
-                var articles = await _articles.GetById(ids, cancellationToken);
-                articlesById = articles.ToDictionary(a => a.Id);
-            }
-        }
-
         Dictionary<Guid, string> usersNameById;
         {
             var users = await _users.GetAll(cancellationToken);
@@ -88,10 +83,9 @@ internal sealed class CheckoutHandler :
 
         foreach (var checkout in checkouts)
         {
-            var total = checkout.ArticleIds.Sum(id => articlesById[id].Price);
             var articleCount = checkout.ArticleIds.Count;
 
-            result.Add(new(checkout, usersNameById[checkout.IdentityId], articleCount, total));
+            result.Add(new(checkout, usersNameById[checkout.IdentityId], articleCount, checkout.Total));
         }
 
         return new CheckoutWithTotalsAndEvent([.. result.OrderByDescending(r => r.Checkout.Created)], @event.Value);
@@ -181,30 +175,17 @@ internal sealed class CheckoutHandler :
             return checkout.Errors;
         }
 
-        var isDeleted = checkout.Value.ArticleIds.Remove(command.ArticleId);
-        if (!isDeleted)
-        {
-            return Domain.Errors.Internal.InvalidData;
-        }
-
-        if (checkout.Value.IsCompleted)
-        {
-            if (checkout.Value.ArticleIds.Count == 0)
-            {
-                checkout.Value.Total = 0;
-            }
-            else
-            {
-                var articles = await _articles.GetById(checkout.Value.ArticleIds, cancellationToken);
-                checkout.Value.Total = articles.Sum(a => a.Price);
-            }
-        }
-
-        return await _checkouts.Update(checkout.Value, cancellationToken);
+        return await _checkouts.DeleteArticle(command.CheckoutId, command.ArticleId, cancellationToken);
     }
 
     public async ValueTask<ErrorOr<Success>> Handle(DeleteCheckoutArticleByUserCommand command, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var checkout = await _checkouts.Find(command.CheckoutId, cancellationToken);
         if (checkout.IsError)
         {
@@ -215,7 +196,7 @@ internal sealed class CheckoutHandler :
         {
             return Domain.Errors.Checkout.StatusCompleted;
         }
-        if (checkout.Value.IdentityId != command.UserId)
+        if (checkout.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Internal.InvalidRequest;
         }
@@ -230,13 +211,7 @@ internal sealed class CheckoutHandler :
             return Domain.Errors.Event.Expired;
         }
 
-        var isDeleted = checkout.Value.ArticleIds.Remove(command.ArticleId);
-        if (!isDeleted)
-        {
-            return Domain.Errors.Internal.InvalidData;
-        }
-
-        return await _checkouts.Update(checkout.Value, cancellationToken);
+        return await _checkouts.DeleteArticle(command.CheckoutId, command.ArticleId, cancellationToken);
     }
 
     public async ValueTask<ErrorOr<Success>> Handle(CancelCheckoutCommand command, CancellationToken cancellationToken)
@@ -246,6 +221,12 @@ internal sealed class CheckoutHandler :
 
     public async ValueTask<ErrorOr<Success>> Handle(CancelCheckoutByUserCommand command, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var checkout = await _checkouts.Find(command.CheckoutId, cancellationToken);
         if (checkout.IsError)
         {
@@ -257,7 +238,7 @@ internal sealed class CheckoutHandler :
             return Domain.Errors.Checkout.StatusCompleted;
         }
 
-        if (checkout.Value.IdentityId != command.UserId)
+        if (checkout.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Internal.InvalidRequest;
         }
@@ -295,17 +276,18 @@ internal sealed class CheckoutHandler :
             return Domain.Errors.Checkout.Empty;
         }
 
-        checkout.Value.Status = CheckoutStatus.Completed;
-
-        var articles = await _articles.GetById(checkout.Value.ArticleIds, cancellationToken);
-
-        checkout.Value.Total = articles.Sum(a => a.Price);
-
-        return await _checkouts.Update(checkout.Value, cancellationToken); 
+        var result = await _checkouts.SetCompleted(command.CheckoutId, cancellationToken);
+        return result.IsError ? Domain.Errors.Checkout.CompleteFailed : Result.Success;
     }
 
     public async ValueTask<ErrorOr<Success>> Handle(CompleteCheckoutByUserCommand command, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var checkout = await _checkouts.Find(command.CheckoutId, cancellationToken);
         if (checkout.IsError)
         {
@@ -317,7 +299,7 @@ internal sealed class CheckoutHandler :
             return Domain.Errors.Checkout.StatusCompleted;
         }
 
-        if (checkout.Value.IdentityId != command.UserId)
+        if (checkout.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Internal.InvalidRequest;
         }
@@ -327,13 +309,8 @@ internal sealed class CheckoutHandler :
             return Domain.Errors.Checkout.Empty;
         }
 
-        checkout.Value.Status = CheckoutStatus.Completed;
-
-        var articles = await _articles.GetById(checkout.Value.ArticleIds, cancellationToken);
-
-        checkout.Value.Total = articles.Sum(a => a.Price);
-
-        return await _checkouts.Update(checkout.Value, cancellationToken);
+        var result = await _checkouts.SetCompleted(command.CheckoutId, cancellationToken);
+        return result.IsError ? Domain.Errors.Checkout.CompleteFailed : Result.Success;
     }
 
     public async ValueTask<ErrorOr<CheckoutTotal>> Handle(FindCheckoutTotalQuery query, CancellationToken cancellationToken)
@@ -349,18 +326,45 @@ internal sealed class CheckoutHandler :
             return new CheckoutTotal(0, 0);
         }
 
-        var articles = await _articles.GetById([.. checkout.Value.ArticleIds], cancellationToken);
-        if (articles.Length == 0)
+        return new CheckoutTotal(checkout.Value.ArticleIds.Count, checkout.Value.Total);
+    }
+
+    public async ValueTask<ErrorOr<CheckoutTotal>> Handle(FindCheckoutTotalByUserQuery query, CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
         {
-            return Domain.Errors.Internal.InvalidData;
+            return Domain.Errors.Identity.Unauthorized;
         }
 
-        return new CheckoutTotal(articles.Length, articles.Sum(a => a.Price));
+        var checkout = await _checkouts.Find(query.CheckoutId, cancellationToken);
+        if (checkout.IsError)
+        {
+            return checkout.Errors;
+        }
+
+        if (checkout.Value.IdentityId != currentUserId.Value)
+        {
+            return Domain.Errors.Checkout.NotFound;
+        }
+
+        if (checkout.Value.ArticleIds.Count == 0)
+        {
+            return new CheckoutTotal(0, 0);
+        }
+
+        return new CheckoutTotal(checkout.Value.ArticleIds.Count, checkout.Value.Total);
     }
 
     public async ValueTask<EventWithCheckoutCount[]> Handle(GetEventWithCheckoutCountByUserQuery query, CancellationToken cancellationToken)
     {
-        var sellers = await _sellers.GetByIdentityId(query.UserId, cancellationToken);
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return [];
+        }
+
+        var sellers = await _sellers.GetByIdentityId(currentUserId.Value, cancellationToken);
         sellers = sellers.Where(s => s.CanCheckout).ToArray();
         if (sellers.Length == 0)
         {
@@ -384,7 +388,7 @@ internal sealed class CheckoutHandler :
 
         Dictionary<Guid, int> checkoutsByEventId;
         {
-            var userCheckouts = await _checkouts.GetByIdentityId(query.UserId, cancellationToken);
+            var userCheckouts = await _checkouts.GetByIdentityId(currentUserId.Value, cancellationToken);
             checkoutsByEventId = userCheckouts.GroupBy(a => a.EventId).ToDictionary(a => a.Key, a => a.Count());
         }
 
@@ -403,30 +407,28 @@ internal sealed class CheckoutHandler :
 
     public async ValueTask<ErrorOr<CheckoutWithTotalsAndEvent>> Handle(GetCheckoutWithTotalsAndEventByUserQuery query, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var @event = await _events.Find(query.EventId, cancellationToken);
         if (@event.IsError)
         {
             return @event.Errors;
         }
 
-        var checkouts = await _checkouts.GetByEventIdAndUserId(query.EventId, query.UserId, cancellationToken);
+        var checkouts = await _checkouts.GetByEventIdAndUserId(query.EventId, currentUserId.Value, cancellationToken);
         if (checkouts.Length == 0)
         {
             return new CheckoutWithTotalsAndEvent([], @event.Value);
         }
 
-        var user = await _users.FindById(query.UserId, cancellationToken);
+        var user = await _users.FindById(currentUserId.Value, cancellationToken);
         if (user.IsError)
         {
             return user.Errors;
-        }
-
-        Dictionary<Guid, Article> articlesById = [];
-        if (checkouts.Any(c => c.ArticleIds.Count > 0))
-        {
-            var ids = checkouts.SelectMany(c => c.ArticleIds).ToArray();
-            var articles = await _articles.GetById(ids, cancellationToken);
-            articlesById = articles.ToDictionary(a => a.Id);
         }
 
         var result = new List<CheckoutWithTotals>();
@@ -434,13 +436,7 @@ internal sealed class CheckoutHandler :
         foreach (var checkout in checkouts)
         {
             var articleCount = checkout.ArticleIds.Count;
-            decimal total = 0;
-            if (articleCount > 0)
-            {
-                total = checkout.ArticleIds.Sum(id => articlesById[id].Price);
-            }
-
-            result.Add(new(checkout, user.Value.Name, articleCount, total));
+            result.Add(new(checkout, user.Value.Name, articleCount, checkout.Total));
         }
 
         return new CheckoutWithTotalsAndEvent([.. result.OrderByDescending(r => r.Checkout.Created)], @event.Value);
@@ -448,13 +444,19 @@ internal sealed class CheckoutHandler :
 
     public async ValueTask<ErrorOr<Guid>> Handle(CreateCheckoutByUserCommand command, CancellationToken cancellationToken)
     {
-        var seller = await _sellers.FindByIdentityIdAndEventId(command.UserId, command.EventId, cancellationToken);
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
+        var seller = await _sellers.FindByIdentityIdAndEventId(currentUserId.Value, command.EventId, cancellationToken);
         if (seller.IsError)
         {
             return seller.Errors;
         }
 
-        var user = await _users.FindById(command.UserId, cancellationToken);
+        var user = await _users.FindById(currentUserId.Value, cancellationToken);
         if (user.IsError)
         {
             return Domain.Errors.Internal.InvalidData;
@@ -481,18 +483,24 @@ internal sealed class CheckoutHandler :
             }
         }
 
-        return await _checkouts.Create(command.EventId, command.UserId, cancellationToken);
+        return await _checkouts.Create(command.EventId, currentUserId.Value, cancellationToken);
     }
 
     public async ValueTask<ErrorOr<ArticlesWithCheckoutAndEvent>> Handle(GetArticlesWithCheckoutAndEventByUserQuery query, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var checkout = await _checkouts.Find(query.CheckoutId, cancellationToken);
         if (checkout.IsError)
         {
             return checkout.Errors;
         }
 
-        if (checkout.Value.IdentityId != query.UserId)
+        if (checkout.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Checkout.NotFound;
         }
@@ -536,13 +544,19 @@ internal sealed class CheckoutHandler :
 
     public async ValueTask<ErrorOr<Success>> Handle(CreateCheckoutArticleByUserCommand command, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var checkout = await _checkouts.Find(command.CheckoutId, cancellationToken);
         if (checkout.IsError)
         {
             return checkout.Errors;
         }
 
-        if (checkout.Value.IdentityId != command.UserId)
+        if (checkout.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Internal.InvalidRequest;
         }
@@ -569,16 +583,8 @@ internal sealed class CheckoutHandler :
             return Domain.Errors.Checkout.WrongEvent;
         }
 
-        var checkouts = await _checkouts.GetByEventId(@checkout.Value.EventId, cancellationToken);
-        var articleIds = checkouts.SelectMany(c => c.ArticleIds).ToHashSet();
-        if (articleIds.Contains(article.Value.Id))
-        {
-            return Domain.Errors.Checkout.AlreadyBooked;
-        }
-
-        checkout.Value.ArticleIds.Add(command.SellerArticleId);
-
-        return await _checkouts.Update(checkout.Value, cancellationToken);
+        var result = await _checkouts.AddArticle(checkout.Value.Id, command.SellerArticleId, checkout.Value.EventId, cancellationToken);
+        return result.IsError ? Domain.Errors.Checkout.AlreadyBooked : Result.Success;
     }
 
     public async ValueTask<ErrorOr<Event>> Handle(FindEventByCheckoutQuery query, CancellationToken cancellationToken)
@@ -594,13 +600,19 @@ internal sealed class CheckoutHandler :
 
     public async ValueTask<ErrorOr<Success>> Handle(CreateCheckoutArticleManuallyByUserCommand command, CancellationToken cancellationToken)
     {
+        var currentUserId = _currentUser.Id;
+        if (currentUserId is null)
+        {
+            return Domain.Errors.Identity.Unauthorized;
+        }
+
         var checkout = await _checkouts.Find(command.CheckoutId, cancellationToken);
         if (checkout.IsError)
         {
             return checkout.Errors;
         }
 
-        if (checkout.Value.IdentityId != command.UserId)
+        if (checkout.Value.IdentityId != currentUserId.Value)
         {
             return Domain.Errors.Internal.InvalidRequest;
         }
@@ -633,16 +645,8 @@ internal sealed class CheckoutHandler :
         {
             return article.Errors;
         }
-    
-        var checkouts = await _checkouts.GetByEventId(@event.Value.Id, cancellationToken);
-        var articleIds = checkouts.SelectMany(c => c.ArticleIds).ToHashSet();
-        if (articleIds.Contains(article.Value.Id))
-        {
-            return Domain.Errors.Checkout.AlreadyBooked;
-        }
 
-        checkout.Value.ArticleIds.Add(article.Value.Id);
-
-        return await _checkouts.Update(checkout.Value, cancellationToken);
+        var result = await _checkouts.AddArticle(checkout.Value.Id, article.Value.Id, checkout.Value.EventId, cancellationToken);
+        return result.IsError ? Domain.Errors.Checkout.AlreadyBooked : Result.Success;
     }
 }

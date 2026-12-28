@@ -3,4 +3,4 @@ using Mediator;
 
 namespace GtKram.Application.UseCases.Bazaar.Commands;
 
-public record struct CompleteCheckoutByUserCommand(Guid UserId, Guid CheckoutId) : ICommand<ErrorOr<Success>>;
+public record struct CompleteCheckoutByUserCommand(Guid CheckoutId) : ICommand<ErrorOr<Success>>;
