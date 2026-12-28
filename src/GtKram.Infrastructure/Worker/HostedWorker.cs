@@ -26,12 +26,6 @@ internal sealed class HostedWorker : BackgroundService
     {
         await HandleMigration(stoppingToken);
 
-        await using (var scope = _serviceScopeFactory.CreateAsyncScope())
-        {
-            var migration = scope.ServiceProvider.GetRequiredService<SqliteMigration>();
-            await migration.Execute(stoppingToken);
-        }
-
         await HandleSuperUser();
 
         while (!stoppingToken.IsCancellationRequested)
@@ -45,9 +39,6 @@ internal sealed class HostedWorker : BackgroundService
     private async Task HandleMigration(CancellationToken cancellationToken)
     {
         await using var scope = _serviceScopeFactory.CreateAsyncScope();
-
-        var dbContext = scope.ServiceProvider.GetRequiredService<ISqlContext>();
-        var connection = await dbContext.GetConnection(cancellationToken);
 
         var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
         if (runner.HasMigrationsToApplyUp())

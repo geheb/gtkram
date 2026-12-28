@@ -49,6 +49,7 @@ public sealed class ServiceFixture : IAsyncDisposable
         builder.AddSignInManager<SignInManager<Infrastructure.Database.Models.Identity>>();
         builder.Services.TryAddScoped<ISecurityStampValidator, SecurityStampValidator<Infrastructure.Database.Models.Identity>>();
 
+        _services.AddScoped<UserService>();
         _services.AddMediatorHandler();
     }
 

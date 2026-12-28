@@ -15,5 +15,5 @@ A web app for organising children's bazaars
 * ASP.NET Core Razor Pages
 * Template Engine with Scriban
 * Logging via Serilog
-* SQLite Persistence with Dapper ORM
+* PostgreSQL Persistence with Dapper ORM
 * Madiator Pattern

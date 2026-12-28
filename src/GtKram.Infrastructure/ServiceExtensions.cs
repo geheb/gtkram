@@ -47,7 +47,6 @@ public static class ServiceExtensions
 
         services.AddScoped<IUserAuthenticator, UserAuthenticator>();
         services.AddScoped<IEmailService, EmailService>();
-        services.AddScoped<SqliteMigration>();
         services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
     }
 

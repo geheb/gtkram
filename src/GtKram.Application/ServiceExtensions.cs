@@ -11,11 +11,11 @@ public static class ServiceExtensions
     {
         services.Configure<AppSettings>(config.GetSection("App"));
         services.AddMediatorHandler();
+        services.AddScoped<UserService>();
     }
 
     public static void AddMediatorHandler(this IServiceCollection services)
     {
-        services.AddScoped<UserService>();
         services.AddMediator(options =>
         {
             options.Namespace = "GtKram.Application.MediatorGenerated";
