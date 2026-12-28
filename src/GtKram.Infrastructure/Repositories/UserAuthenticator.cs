@@ -48,7 +48,6 @@ internal sealed class UserAuthenticator : IUserAuthenticator
         var user = await _signInManager.UserManager.FindByEmailAsync(email);
         if (user == null)
         {
-            _logger.LogWarning("Der Benutzer {Email} wurde nicht gefunden.", email);
             return Domain.Errors.Identity.NotFound;
         }
 
