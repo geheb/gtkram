@@ -39,6 +39,7 @@ public static class ServiceExtensions
         services.AddHostedService<HostedWorker>();
 
         services.Configure<SmtpConnectionOptions>(configuration.GetSection("Smtp"));
+        services.Configure<IpReputationCheckerOptions>(configuration.GetSection("IpReputation"));
         services.AddSingleton<BlacklistCache>();
         services.AddSingleton<IpReputationChecker>();
         services.AddSingleton<IEmailValidator, EmailValidator>();

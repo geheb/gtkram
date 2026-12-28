@@ -45,7 +45,15 @@ public sealed class BlockerMiddleware
             else
             {
                 var checker = context.RequestServices.GetRequiredService<IpReputationChecker>();
-                var isListed = await checker.IsListed(address);
+                bool isListed;
+                try
+                {
+                    isListed = await checker.IsListed(address, context.RequestAborted);
+                }
+                catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+                {
+                    return;
+                }
                 blacklist.Update(address, isListed);
             }
         }
