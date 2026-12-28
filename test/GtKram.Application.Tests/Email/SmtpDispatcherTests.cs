@@ -276,8 +276,13 @@ public sealed class SmtpDispatcherTests
 
     private void Capture(MimeMessage message)
     {
+        // SMTP uses CRLF line endings regardless of the host OS (FormatOptions.Default
+        // uses LF on Linux, which would alter text attachments like iCalendar files).
+        var formatOptions = FormatOptions.Default.Clone();
+        formatOptions.NewLineFormat = NewLineFormat.Dos;
+
         using var stream = new MemoryStream();
-        message.WriteTo(stream, CancellationToken.None);
+        message.WriteTo(formatOptions, stream, CancellationToken.None);
         stream.Position = 0;
         _sent.Add(MimeMessage.Load(stream));
     }
