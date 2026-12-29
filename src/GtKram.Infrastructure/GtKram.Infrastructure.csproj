@@ -6,6 +6,7 @@
 		<EmbeddedResource Include="Email\ConfirmRegistration.html" />
 		<EmbeddedResource Include="Email\DenySeller.html" />
 		<EmbeddedResource Include="Email\ResetPassword.html" />
+		<EmbeddedResource Include="Email\SellerHasNoArticles.html" />
 	</ItemGroup>
 
 	<ItemGroup>

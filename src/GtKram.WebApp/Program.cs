@@ -155,9 +155,11 @@ try
     var builder = WebApplication.CreateBuilder(args);
 
     ConfigureApp(builder);
-    using var app = builder.Build();
+    await using var app = builder.Build();
     
     ConfigurePipeline(app);
+
+    await app.Services.RunMigration();
 
     await app.RunAsync();
 }

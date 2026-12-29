@@ -15,6 +15,7 @@ internal interface ISqlRepository<TEntity, TValue>
     Task<TEntity[]> SelectMany(ICollection<Guid> ids, CancellationToken cancellationToken);
     Task<TEntity[]> SelectAll(CancellationToken cancellationToken);
     Task<TEntity[]> SelectBy(int limit, string whereCondition, object? whereValues, CancellationToken cancellationToken);
+    Task<T[]> Query<T>(string sql, object? values, CancellationToken cancellationToken);
     Task<bool> Update(TEntity entity, CancellationToken cancellationToken);
     Task<int> CountBy(string whereCondition, object? whereValues, CancellationToken cancellationToken);
 }

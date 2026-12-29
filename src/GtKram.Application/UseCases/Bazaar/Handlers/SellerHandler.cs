@@ -10,6 +10,7 @@ using GtKram.Domain.Models;
 using GtKram.Domain.Repositories;
 using Mediator;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 
 namespace GtKram.Application.UseCases.Bazaar.Handlers;
 
@@ -29,8 +30,10 @@ internal sealed class SellerHandler :
     ICommandHandler<TakeOverSellerArticlesByUserCommand, ErrorOr<Success>>,
     ICommandHandler<UpdateArticleByUserCommand, ErrorOr<Success>>,
     ICommandHandler<DeleteArticleByUserCommand, ErrorOr<Success>>,
-    ICommandHandler<CreateArticleByUserCommand, ErrorOr<Success>>
+    ICommandHandler<CreateArticleByUserCommand, ErrorOr<Success>>,
+    ICommandHandler<SendSellerHasNoArticlesCommand, ErrorOr<Success>>
 {
+    private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
     private readonly ICurrentUser _currentUser;
     private readonly IdentityErrorDescriber _errorDescriber;
@@ -45,6 +48,7 @@ internal sealed class SellerHandler :
     private readonly IEvents _events;
 
     public SellerHandler(
+        ILogger<SellerHandler> logger,
         TimeProvider timeProvider,
         ICurrentUser currentUser,
         IdentityErrorDescriber errorDescriber,
@@ -58,6 +62,7 @@ internal sealed class SellerHandler :
         ICheckouts checkouts,
         IEvents events)
     {
+        _logger = logger;
         _timeProvider = timeProvider;
         _currentUser = currentUser;
         _errorDescriber = errorDescriber;
@@ -863,5 +868,77 @@ internal sealed class SellerHandler :
         };
 
         return await _articles.Create(model, cancellationToken);
+    }
+
+    public async ValueTask<ErrorOr<Success>> Handle(SendSellerHasNoArticlesCommand command, CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var events = await _events.GetForArticleReminder(now, cancellationToken);
+        var hasErrors = false;
+
+        foreach (var @event in events)
+        {
+            var registrations = await _sellerRegistrations.GetByEventId(@event.Id, cancellationToken);
+            var acceptedRegistrations = registrations
+                .Where(r => r.IsAccepted == true && r.SellerId is not null)
+                .ToArray();
+
+            if (acceptedRegistrations.Length == 0)
+            {
+                continue;
+            }
+
+            var sellerIds = acceptedRegistrations
+                .Select(r => r.SellerId!.Value)
+                .ToArray();
+
+            var sellers = await _sellers.GetById(sellerIds, cancellationToken);
+            var sellersById = sellers.ToDictionary(s => s.Id);
+            var sellerIdsWithoutArticles = await _articles.GetZeroCountBySellerId(sellerIds, cancellationToken);
+            var sellersWithoutArticles = sellerIdsWithoutArticles.ToHashSet();
+
+            foreach (var registration in acceptedRegistrations)
+            {
+                if (!sellersById.TryGetValue(registration.SellerId!.Value, out var seller))
+                {
+                    continue;
+                }
+
+                if (!sellersWithoutArticles.Contains(seller.Id))
+                {
+                    continue;
+                }
+
+                if (seller.LastArticleReminder is not null &&
+                    now - seller.LastArticleReminder.Value < TimeSpan.FromDays(7))
+                {
+                    continue;
+                }
+
+                var result = await _emailService.EnqueueSellerHasNoArticles(
+                    @event,
+                    registration.Email,
+                    registration.Name,
+                    cancellationToken);
+
+                if (result.IsError)
+                {
+                    hasErrors = true;
+                    _logger.LogError("E-Mail-Versand (SellerHasNoArticles) fehlgeschlagen: {@Errors}", result.Errors.Select(e => new { e.Code, e.Description }));
+                    continue;
+                }
+
+                result = await _sellers.UpdateLastArticleReminder(seller.Id, now, cancellationToken);
+                if (result.IsError)
+                {
+                    hasErrors = true;
+                    _logger.LogError("Update seller {Id} fehlgeschlagen: {@Errors}",
+                        seller.Id,
+                        result.Errors.Select(e => new { e.Code, e.Description }));
+                }
+            }
+        }
+
+        return hasErrors ? Domain.Errors.Internal.InvalidData : Result.Success;
     }
 }

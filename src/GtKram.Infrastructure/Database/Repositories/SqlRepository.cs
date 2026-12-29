@@ -183,6 +183,16 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         return [.. entities.Select(Deserialize)];
     }
 
+    public async Task<T[]> Query<T>(string sql, object? values, CancellationToken cancellationToken)
+    {
+        var connection = await _dbContext.GetConnection(cancellationToken);
+
+        var query = BuildQuery(sql);
+
+        var result = await connection.QueryAsync<T>(query, values, _dbContext.Transaction);
+        return [.. result];
+    }
+
     public async Task<bool> Update(TEntity entity, CancellationToken cancellationToken)
     {
         var connection = await _dbContext.GetConnection(cancellationToken);

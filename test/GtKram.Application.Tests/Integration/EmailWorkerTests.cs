@@ -15,16 +15,16 @@ using DomainEmailQueue = GtKram.Domain.Models.EmailQueue;
 namespace GtKram.Application.Tests.Integration;
 
 [TestClass]
-public sealed class HostedWorkerTests
+public sealed class EmailWorkerTests
 {
     private ServiceFixture _fixture = null!;
     private ISmtpClient _client = null!;
     private List<MimeMessage> _sent = null!;
-    private HostedWorker _sut = null!;
+    private EmailWorker _sut = null!;
     private int _remainingSendFailures;
     private readonly CancellationToken _cancellationToken;
 
-    public HostedWorkerTests(TestContext context)
+    public EmailWorkerTests(TestContext context)
     {
         _cancellationToken = context.CancellationToken;
     }
@@ -63,8 +63,8 @@ public sealed class HostedWorkerTests
 
         await _fixture.MigrateDb(_cancellationToken);
 
-        _sut = new HostedWorker(
-            NullLogger<HostedWorker>.Instance,
+        _sut = new EmailWorker(
+            NullLogger<EmailWorker>.Instance,
             _fixture.ServiceProvider.GetRequiredService<IServiceScopeFactory>());
     }
 

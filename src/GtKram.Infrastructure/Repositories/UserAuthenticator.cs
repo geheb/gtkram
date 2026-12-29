@@ -248,9 +248,9 @@ internal sealed class UserAuthenticator : IUserAuthenticator
         var result = await userManager.ConfirmEmailAsync(user, token);
         if (!result.Succeeded)
         {
-            _logger.LogError("Emailbestätigung für den Benutzer {Id} fehlgeschlagen: {Error}",
+            _logger.LogError("Emailbestätigung für den Benutzer {Id} fehlgeschlagen: {@Errors}",
                 id,
-                string.Join(",", result.Errors.Select(e => $"{e.Code}:{e.Description}")));
+                result.Errors.Select(e => new { e.Code, e.Description }));
             return Domain.Errors.Identity.LinkIsInvalidOrExpired;
         }
 
@@ -352,9 +352,9 @@ internal sealed class UserAuthenticator : IUserAuthenticator
         var result = await _signInManager.UserManager.ResetPasswordAsync(user, token, newPassword);
         if (!result.Succeeded)
         {
-            _logger.LogError("Passwort zurücksetzen für den Benutzer {Id} nicht möglich: {Error}",
+            _logger.LogError("Passwort zurücksetzen für den Benutzer {Id} nicht möglich: {@Errors}",
                 id,
-                string.Join(",", result.Errors.Select(e => $"{e.Code}:{e.Description}")));
+                result.Errors.Select(e => new { e.Code, e.Description }));
             return Domain.Errors.Identity.LinkIsInvalidOrExpired;
         }
 

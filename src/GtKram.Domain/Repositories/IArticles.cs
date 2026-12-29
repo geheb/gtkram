@@ -10,6 +10,7 @@ public interface IArticles
     Task<Article[]> GetById(ICollection<Guid> ids, CancellationToken cancellationToken);
     Task<Article[]> GetBySellerId(Guid id, CancellationToken cancellationToken);
     Task<Article[]> GetBySellerId(Guid[] ids, CancellationToken cancellationToken);
+    Task<Guid[]> GetZeroCountBySellerId(Guid[] ids, CancellationToken cancellationToken);
     Task<ErrorOr<int>> GetCountBySellerId(Guid id, CancellationToken cancellationToken);
     Task<ErrorOr<Article>> Find(Guid id, CancellationToken cancellationToken);
     Task<ErrorOr<Success>> Update(Guid id, string name, string size, decimal price, CancellationToken cancellationToken);

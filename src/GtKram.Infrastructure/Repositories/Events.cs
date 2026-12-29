@@ -53,6 +53,24 @@ internal sealed class Events : IEvents
         return [.. entities.Select(e => e.MapToDomain(dc))];
     }
 
+    public async Task<Domain.Models.Event[]> GetForArticleReminder(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var query = $"""
+            ($data_field->>'{nameof(EventValues.Start)}')::timestamptz > @now AND
+            ($data_field->>'{nameof(EventValues.EditArticleEnd)}')::timestamptz > @now AND
+            ($data_field->>'{nameof(EventValues.EditArticleEnd)}')::timestamptz <= @now_plus_21_days
+            """;
+
+        var entities = await _repository.SelectBy(0, query, new
+        {
+            now = now.ToUniversalTime(),
+            now_plus_21_days = now.AddDays(21).ToUniversalTime()
+        }, cancellationToken);
+
+        var dc = new GermanDateTimeConverter();
+        return [.. entities.Select(e => e.MapToDomain(dc))];
+    }
+
     public async Task<ErrorOr<Success>> Update(Domain.Models.Event model, CancellationToken cancellationToken)
     {
         var entity = await _repository.SelectOne(model.Id, cancellationToken);

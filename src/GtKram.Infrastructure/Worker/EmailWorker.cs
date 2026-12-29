@@ -1,6 +1,3 @@
-using FluentMigrator.Runner;
-using GtKram.Application.Services;
-using GtKram.Infrastructure.Database;
 using GtKram.Infrastructure.Email;
 using GtKram.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,13 +6,13 @@ using Microsoft.Extensions.Logging;
 
 namespace GtKram.Infrastructure.Worker;
 
-internal sealed class HostedWorker : BackgroundService
+internal sealed class EmailWorker : BackgroundService
 {
     private readonly ILogger _logger;
     private readonly IServiceScopeFactory _serviceScopeFactory;
 
-    public HostedWorker(
-        ILogger<HostedWorker> logger,
+    public EmailWorker(
+        ILogger<EmailWorker> logger,
         IServiceScopeFactory serviceScopeFactory)
     {
         _logger = logger;
@@ -24,35 +21,11 @@ internal sealed class HostedWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await HandleMigration(stoppingToken);
-
-        await HandleSuperUser();
-
         while (!stoppingToken.IsCancellationRequested)
         {
             await HandleEmails(stoppingToken);
-
             await Task.Delay(30000, stoppingToken);
         }
-    }
-
-    private async Task HandleMigration(CancellationToken cancellationToken)
-    {
-        await using var scope = _serviceScopeFactory.CreateAsyncScope();
-
-        var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
-        if (runner.HasMigrationsToApplyUp())
-        {
-            _logger.LogInformation("Run database migration ...");
-            runner.MigrateUp();
-        }
-    }
-
-    private async Task HandleSuperUser()
-    {
-        await using var scope = _serviceScopeFactory.CreateAsyncScope();
-        var contextInitializer = scope.ServiceProvider.GetRequiredService<DbContextInitializer>();
-        await contextInitializer.CreateSuperAdmin();
     }
 
     internal async Task HandleEmails(CancellationToken cancellationToken)
@@ -80,9 +53,9 @@ internal sealed class HostedWorker : BackgroundService
                 var result = await emailQueueRepository.UpdateSent(model.Id, cancellationToken);
                 if (result.IsError)
                 {
-                    _logger.LogError("Update der EmailQueue {Id} fehlgeschlagen: {Error}",
+                    _logger.LogError("Update der EmailQueue {Id} fehlgeschlagen: {@Errors}",
                         model.Id,
-                        string.Join(",", result.Errors.Select(e => $"{e.Code}:{e.Description}")));
+                        result.Errors.Select(e => new { e.Code, e.Description }));
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

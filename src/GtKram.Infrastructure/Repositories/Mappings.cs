@@ -178,6 +178,7 @@ internal static class Mappings
             Role = (Domain.Models.SellerRole)entity.Value.Role,
             MaxArticleCount = entity.Value.MaxArticleCount,
             CanCheckout = entity.Value.CanCheckout,
+            LastArticleReminder = entity.Value.LastArticleReminder.HasValue ? dc.ToLocal(entity.Value.LastArticleReminder.Value) : null,
         };
 
     public static Database.Models.Seller MapToEntity(this Domain.Models.Seller model, Database.Models.Seller entity)
@@ -187,6 +188,7 @@ internal static class Mappings
         entity.Value.Role = (int)model.Role;
         entity.Value.MaxArticleCount = model.MaxArticleCount;
         entity.Value.CanCheckout = model.CanCheckout;
+        entity.Value.LastArticleReminder = model.LastArticleReminder?.ToUniversalTime();
         return entity;
     }
 

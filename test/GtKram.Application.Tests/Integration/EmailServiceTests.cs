@@ -75,7 +75,7 @@ public sealed class EmailServiceTests
         result.IsError.ShouldBeFalse();
         var item = await GetSingleQueuedEmail(repository);
         item.Recipient.ShouldBe(user.Email);
-        item.Subject.ShouldBe("Registrierung best\u00E4tigen");
+        item.Subject.ShouldBe("Kontoregistrierung best\u00E4tigen");
         item.Subject.ShouldNotContain("&#");
         item.Body.ShouldContain("Hallo &lt;script&gt;alert(1)&lt;/script&gt;.");
         item.Body.ShouldNotContain("<script>alert(1)</script>");
@@ -122,7 +122,7 @@ public sealed class EmailServiceTests
         result.IsError.ShouldBeFalse();
         var item = await GetSingleQueuedEmail(repository);
         item.Recipient.ShouldBe(email);
-        item.Subject.ShouldBe("Registrierung zum Basar <script>&");
+        item.Subject.ShouldBe("Zusage zum Basar <script>&");
         item.Body.ShouldNotContain("<script>");
         item.Body.ShouldNotContain("<b>");
         item.Body.ShouldNotContain("<i>");
@@ -155,7 +155,7 @@ public sealed class EmailServiceTests
         result.IsError.ShouldBeFalse();
         var item = await GetSingleQueuedEmail(repository);
         item.Recipient.ShouldBe(email);
-        item.Subject.ShouldBe("Registrierung zum Basar <script>&");
+        item.Subject.ShouldBe("Absage zum Basar <script>&");
         item.Body.ShouldNotContain("<script>");
         item.Body.ShouldNotContain("<b>");
         item.Body.ShouldNotContain("<i>");

@@ -17,4 +17,6 @@ public sealed class Seller
     public bool CanCheckout { get; set; }
 
     public int MaxArticleCount { get; set; }
+
+    public DateTimeOffset? LastArticleReminder { get; set; }
 }

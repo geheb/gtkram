@@ -9,6 +9,7 @@ public interface IEvents
     Task<ErrorOr<Event>> Find(Guid id, CancellationToken cancellationToken);
     Task<Event[]> GetById(Guid[] ids, CancellationToken cancellationToken);
     Task<Event[]> GetAll(CancellationToken cancellationToken);
+    Task<Event[]> GetForArticleReminder(DateTimeOffset now, CancellationToken cancellationToken);
     Task<ErrorOr<Success>> Update(Event model, CancellationToken cancellationToken);
     Task<ErrorOr<Success>> Delete(Guid id, CancellationToken cancellationToken);
 }

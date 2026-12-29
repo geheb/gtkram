@@ -189,6 +189,34 @@ internal sealed class Articles : IArticles
         return [.. result];
     }
 
+    public async Task<Guid[]> GetZeroCountBySellerId(Guid[] ids, CancellationToken cancellationToken)
+    {
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
+        var result = new List<Guid>(ids.Length);
+
+        const string query = $"""
+            SELECT seller_id
+            FROM unnest(@seller_ids::uuid[]) AS ids(seller_id)
+            WHERE NOT EXISTS (
+                SELECT 1
+                FROM $table
+                WHERE $data_field->>'{nameof(ArticleValues.SellerId)}' = seller_id::text
+            )
+            """;
+
+        foreach (var chunk in ids.Chunk(100))
+        {
+            var sellerIds = await _repository.Query<Guid>(query, new { seller_ids = chunk }, cancellationToken);
+            result.AddRange(sellerIds);
+        }
+
+        return [.. result];
+    }
+
     public async Task<Domain.Models.Article[]> GetById(ICollection<Guid> ids, CancellationToken cancellationToken)
     {
         var entities = await _repository.SelectMany(ids, cancellationToken);

@@ -61,7 +61,7 @@ internal sealed class EmailService : IEmailService
     {
         var dc = new GermanDateTimeConverter();
 
-        var title = "Registrierung bestätigen";
+        var title = "Kontoregistrierung bestätigen";
         var templateModel = new
         {
             title = WebUtility.HtmlEncode(title),
@@ -116,7 +116,7 @@ internal sealed class EmailService : IEmailService
         var pickUpEnd = @event.PickUpLabelsEnd ?? @event.Start;
         var dc = new GermanDateTimeConverter();
 
-        var title = $"Registrierung zum {@event.Name}";
+        var title = $"Zusage zum {@event.Name}";
         var templateModel = new
         {
             title = WebUtility.HtmlEncode(title),
@@ -150,7 +150,7 @@ internal sealed class EmailService : IEmailService
     {
         var dc = new GermanDateTimeConverter();
 
-        var title = $"Registrierung zum {@event.Name}";
+        var title = $"Absage zum {@event.Name}";
         var templateModel = new
         {
             title = WebUtility.HtmlEncode(title),
@@ -168,6 +168,39 @@ internal sealed class EmailService : IEmailService
             Recipient = email,
             Subject = title,
             Body = message
+        };
+
+        return await _repository.Create(model, cancellationToken);
+    }
+
+    public async Task<ErrorOr<Success>> EnqueueSellerHasNoArticles(Domain.Models.Event @event, string email, string name, CancellationToken cancellationToken)
+    {
+        var editEndDate = @event.EditArticleEnd ?? @event.Start;
+        var pickUpStart = @event.PickUpLabelsStart ?? @event.Start;
+        var pickUpEnd = @event.PickUpLabelsEnd ?? @event.Start;
+        var dc = new GermanDateTimeConverter();
+
+        var title = $"Teilnahme am {@event.Name}";
+        var templateModel = new
+        {
+            title = WebUtility.HtmlEncode(title),
+            name = WebUtility.HtmlEncode(name.Split(' ')[0]),
+            eventname = WebUtility.HtmlEncode(@event.Name),
+            date = dc.FormatFull(@event.Start, @event.End),
+            address = WebUtility.HtmlEncode(@event.Address),
+            editenddate = dc.FormatFull(editEndDate, editEndDate),
+            appurl = WebUtility.HtmlEncode(_appSettings.PublicUrl),
+            signature = WebUtility.HtmlEncode(_appSettings.Organizer),
+            pickupdate = dc.FormatFull(pickUpStart, pickUpEnd),
+        };
+
+        var message = await _templateRenderer.Render("SellerHasNoArticles.html", templateModel);
+
+        var model = new Domain.Models.EmailQueue
+        {
+            Recipient = email,
+            Subject = title,
+            Body = message,
         };
 
         return await _repository.Create(model, cancellationToken);

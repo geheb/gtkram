@@ -36,7 +36,8 @@ public static class ServiceExtensions
         services.AddMemoryCache();
         services.AddSingleton(TimeProvider.System);
 
-        services.AddHostedService<HostedWorker>();
+        services.AddHostedService<EmailWorker>();
+        services.AddHostedService<SellerWorker>();
 
         services.Configure<SmtpConnectionOptions>(configuration.GetSection("Smtp"));
         services.Configure<IpReputationCheckerOptions>(configuration.GetSection("IpReputation"));
@@ -189,6 +190,19 @@ public static class ServiceExtensions
     {
         services.Configure<SmtpConnectionOptions>(config.GetSection("Smtp"));
         services.AddScoped<SmtpDispatcher>();
+    }
+
+    public static async Task RunMigration(this IServiceProvider service)
+    {
+        await using var scope = service.CreateAsyncScope();
+        var runner = scope.ServiceProvider.GetRequiredService<IMigrationRunner>();
+        if (runner.HasMigrationsToApplyUp())
+        {
+            runner.MigrateUp();
+        }
+
+        var contextInitializer = scope.ServiceProvider.GetRequiredService<DbContextInitializer>();
+        await contextInitializer.CreateSuperAdmin();
     }
 
     private sealed class Migrations : IVersionTableMetaData

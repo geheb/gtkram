@@ -190,6 +190,29 @@ internal sealed class Sellers : ISellers
         return Result.Success;
     }
 
+    public async Task<ErrorOr<Success>> UpdateLastArticleReminder(Guid id, DateTimeOffset reminder, CancellationToken cancellationToken)
+    {
+        var values = new Dictionary<string, object?>
+        {
+            ["@id"] = id,
+            ["@reminder"] = reminder.ToUniversalTime(),
+        };
+
+        const string query = $$"""
+            UPDATE $table
+            SET $data_field = jsonb_set(
+                $data_field,
+                '{{{nameof(SellerValues.LastArticleReminder)}}}',
+                to_jsonb(@reminder)
+            ), $set_version_updated
+            WHERE $id_field = @id
+            RETURNING 1
+            """;
+
+        var result = await _repository.ExecuteScalar(query, values, cancellationToken);
+        return result is not null ? Result.Success : Domain.Errors.Seller.NotFound;
+    }
+
     public async Task<ErrorOr<Success>> Delete(Guid id, CancellationToken cancellationToken)
     {
         var affectedRows = await _repository.Delete(id, cancellationToken);
