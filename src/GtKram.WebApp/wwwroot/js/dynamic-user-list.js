@@ -24,11 +24,11 @@
     }
 
     addUser(name, id) {
-        this.addItem(this.formNameUsers, this.formNameCheckedUsers, name, id, 'fas fa-circle-user');
+        this.addItem(this.formNameUsers, this.formNameCheckedUsers, name, id, 'fa-solid fa-circle-user');
     }
 
     addPerson(name) {
-        this.addItem(this.formNamePersons, this.formNameCheckedPersons, name, name, 'far fa-circle-user');
+        this.addItem(this.formNamePersons, this.formNameCheckedPersons, name, name, 'fa-regular fa-circle-user');
     }
 
     registerClick(selector) {

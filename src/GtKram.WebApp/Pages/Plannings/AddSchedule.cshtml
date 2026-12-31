@@ -91,14 +91,14 @@
                                 @foreach(var id in Model.Input.UserIds)
                                 {
                                     <div class="helper-row">
-                                        <a class="panel-block"><span class="panel-icon"><i class="fas fa-circle-user"></i></span>@(Model.UserMap.TryGetValue(id, out var u) ? u : id)</a>
+                                        <a class="panel-block"><span class="panel-icon"><i class="fa-solid fa-circle-user"></i></span>@(Model.UserMap.TryGetValue(id, out var u) ? u : id)</a>
                                         <input type="hidden" name="@Html.NameFor(m => m.Input.UserIds)" value="@id" />
                                     </div>
                                 }
                                 @foreach(var p in Model.Input.Persons)
                                 {
                                     <div class="helper-row">
-                                        <a class="panel-block"><span class="panel-icon"><i class="far fa-circle-user"></i></span>@p</a>
+                                        <a class="panel-block"><span class="panel-icon"><i class="fa-regular fa-circle-user"></i></span>@p</a>
                                         <input type="hidden" name="@Html.NameFor(m => m.Input.Persons)" value="@p" />
                                     </div>
                                 }

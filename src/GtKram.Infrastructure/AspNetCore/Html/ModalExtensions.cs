@@ -19,7 +19,7 @@ public static class ModalExtensions
 
     private static readonly string ModalOkEnd = @"
             <div class=""fa-3x loading-value has-text-centered is-hidden"">
-                <i class=""fas fa-spinner fa-spin""></i>
+                <i class=""fa-solid fa-spinner fa-spin""></i>
             </div>
         </section>
         <footer class=""modal-card-foot"">
@@ -31,7 +31,7 @@ public static class ModalExtensions
 
     private static readonly string ModalOkCancelEnd = @"
             <div class=""fa-3x loading-value has-text-centered is-hidden"">
-                <i class=""fas fa-spinner fa-spin""></i>
+                <i class=""fa-solid fa-spinner fa-spin""></i>
             </div>
         </section>
         <footer class=""modal-card-foot"">

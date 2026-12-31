@@ -27,7 +27,7 @@
                     <div class="dropdown-trigger">
                         <button class="button" aria-haspopup="true" aria-controls="menu-action">
                             <span class="icon is-small">
-                                <i class="fas fa-ellipsis-vertical"></i>
+                                <i class="fa-solid fa-ellipsis-vertical"></i>
                             </span>
                         </button>
                     </div>
@@ -50,13 +50,13 @@
 
         <div>
             <a href="#" class="button is-floating is-danger open-modal" data-target="#cancelModal" data-url="@cancelUrl">
-                <i class="fas fa-thumbs-down"></i>
+                <i class="fa-solid fa-thumbs-down"></i>
             </a>
             @if (Model.CanComplete)
             {
                 <a href="#" class="button is-floating is-right-2 is-success open-modal"
                     data-target="#completeModal" data-sumurl="@sumUrl" data-completeurl="@completeUrl">
-                    <i class="fas fa-thumbs-up"></i>
+                    <i class="fa-solid fa-thumbs-up"></i>
                 </a>
             }
         </div>
@@ -80,7 +80,7 @@
             {
                 <div class="list-item">
                     <div class="list-item-image">
-                        <i class="fas fa-box-archive fa-2x has-text-info"></i>
+                        <i class="fa-solid fa-box-archive fa-2x has-text-info"></i>
                     </div>
                     <div class="list-item-content">
                         <div class="list-item-title">@i.Article.Name (#@i.Article.LabelNumber)</div>
