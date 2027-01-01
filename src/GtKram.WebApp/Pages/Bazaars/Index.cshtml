@@ -5,6 +5,7 @@
     ViewData["HasFooter"] = true;
 
     var createUrl = Url.PageLink("Add");
+    var includeAllUrl = Url.PageLink(null, null, new { includeAll = true });
 
     var dateConverter = new GermanDateTimeConverter();
     var eventConverter = new EventConverter();
@@ -28,6 +29,10 @@
                     </div>
                     <div class="dropdown-menu" id="menu-action" role="menu">
                         <div class="dropdown-content">
+                            <a href="@includeAllUrl" class="dropdown-item">
+                                Alle anzeigen
+                            </a>
+                            <hr class="dropdown-divider" />
                             <a href="@createUrl" class="dropdown-item">
                                 Kinderbasar anlegen
                             </a>

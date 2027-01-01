@@ -7,8 +7,9 @@ public interface ICheckouts
 {
     Task<ErrorOr<Guid>> Create(Guid eventId, Guid userId, CancellationToken cancellationToken);
     Task<Checkout[]> GetByEventId(Guid id, CancellationToken cancellationToken);
+    Task<Checkout[]> GetByEventId(Guid[] ids, CancellationToken cancellationToken);
     Task<Checkout[]> GetByEventIdAndUserId(Guid eventId, Guid userId, CancellationToken cancellationToken);
-    Task<Checkout[]> GetByIdentityId(Guid id, CancellationToken cancellationToken);
+    Task<Checkout[]> GetByEventIdAndUserId(Guid[] eventIds, Guid userId, CancellationToken cancellationToken);
     Task<Checkout[]> GetAll(CancellationToken cancellationToken);
     Task<Checkout[]> GetById(Guid[] ids, CancellationToken cancellationToken);
     Task<ErrorOr<Checkout>> Find(Guid id, CancellationToken cancellationToken);

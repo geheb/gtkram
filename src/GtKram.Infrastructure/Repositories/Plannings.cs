@@ -45,7 +45,7 @@ internal sealed class Plannings : IPlannings
             ($data_field->>'{nameof(PlanningValues.EventId)}')::uuid = @event_id
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { event_id = id }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { event_id = id }, null, cancellationToken);
         if (entities.Length == 0)
         {
             return [];
@@ -53,6 +53,24 @@ internal sealed class Plannings : IPlannings
 
         var dc = new GermanDateTimeConverter();
         return [.. entities.Select(e => e.MapToDomain(dc))];
+    }
+
+    public async Task<Domain.Models.Planning[]> GetByEventId(Guid[] ids, CancellationToken cancellationToken)
+    {
+        const string query = $"""
+            ($data_field->>'{nameof(PlanningValues.EventId)}')::uuid = ANY(@event_ids)
+            """;
+
+        var dc = new GermanDateTimeConverter();
+        var result = new List<Domain.Models.Planning>(ids.Length);
+
+        foreach (var chunk in ids.Chunk(100))
+        {
+            var entities = await _repository.SelectBy(0, query, new { event_ids = chunk }, null, cancellationToken);
+            result.AddRange(entities.Select(e => e.MapToDomain(dc)));
+        }
+
+        return [.. result];
     }
 
     public async Task<Domain.Models.Planning[]> GetAll(CancellationToken cancellationToken)

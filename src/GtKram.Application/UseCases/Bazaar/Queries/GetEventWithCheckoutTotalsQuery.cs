@@ -3,4 +3,4 @@ using Mediator;
 
 namespace GtKram.Application.UseCases.Bazaar.Queries;
 
-public record struct GetEventWithCheckoutTotalsQuery : IQuery<EventWithCheckoutTotals[]>;
+public record struct GetEventWithCheckoutTotalsQuery(bool IncludeAll) : IQuery<EventWithCheckoutTotals[]>;

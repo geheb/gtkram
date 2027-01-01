@@ -36,7 +36,7 @@ internal sealed class Users : IUsers
             $data_field->>'{nameof(IdentityValues.NormalizedEmail)}' = @normalized_email
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { normalized_email = normalizedEmail }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { normalized_email = normalizedEmail }, null, cancellationToken);
         if (entities.Length > 0)
         {
             var error = _errorDescriber.DuplicateEmail(email);
@@ -167,7 +167,11 @@ internal sealed class Users : IUsers
             $data_field->>'{nameof(IdentityValues.Disabled)}' IS NULL
             """;
 
-        var entities = await _repository.SelectBy(0, query, null, cancellationToken);
+        const string order = $"""
+            $data_field->>'{nameof(IdentityValues.Name)}'
+            """;
+
+        var entities = await _repository.SelectBy(0, query, null, order, cancellationToken);
 
         if (entities.Length == 0)
         {
@@ -176,7 +180,7 @@ internal sealed class Users : IUsers
 
         var dc = new GermanDateTimeConverter();
         var now = _timeProvider.GetUtcNow();
-        return entities.Select(e => e.MapToDomain(now, dc)).OrderBy(e => e.Name).ToArray();
+        return entities.Select(e => e.MapToDomain(now, dc)).ToArray();
     }
 
     public async Task<ErrorOr<User>> FindByEmail(string email, CancellationToken cancellationToken)
@@ -187,7 +191,7 @@ internal sealed class Users : IUsers
 
         var normalizedEmail = _userManager.NormalizeEmail(email);
 
-        var entity = await _repository.SelectBy(0, query, new { normalized_email = normalizedEmail }, cancellationToken);
+        var entity = await _repository.SelectBy(0, query, new { normalized_email = normalizedEmail }, null, cancellationToken);
         if (entity.Length == 0)
         {
             return Domain.Errors.Identity.NotFound;

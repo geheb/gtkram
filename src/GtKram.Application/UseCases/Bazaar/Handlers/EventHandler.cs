@@ -52,13 +52,20 @@ internal sealed class EventHandler :
 
     public async ValueTask<EventWithRegistrationCount[]> Handle(GetEventsWithRegistrationCountQuery query, CancellationToken cancellationToken)
     {
-        var events = await _events.GetAll(cancellationToken);
+        var events =
+            query.IncludeAll
+            ? await _events.GetAll(cancellationToken)
+            : await _events.GetLatest(cancellationToken);
+
         if (events.Length == 0)
         {
             return [];
         }
 
-        var registrations = await _sellerRegistrations.GetAll(cancellationToken);
+        var registrations =
+            query.IncludeAll
+            ? await _sellerRegistrations.GetAll(cancellationToken)
+            : await _sellerRegistrations.GetByEventId(events.Select(e => e.Id).ToArray(), cancellationToken);
 
         var countByBazaarEventId = registrations
             .GroupBy(r => r.EventId)
@@ -74,13 +81,18 @@ internal sealed class EventHandler :
 
     public async ValueTask<EventWithPlanningCount[]> Handle(GetEventsWithPlanningCountQuery query, CancellationToken cancellationToken)
     {
-        var events = await _events.GetAll(cancellationToken);
+        var events = query.IncludeAll
+            ? await _events.GetAll(cancellationToken)
+            : await _events.GetLatest(cancellationToken);
+
         if (events.Length == 0)
         {
             return [];
         }
 
-        var plannings = await _plannings.GetAll(cancellationToken);
+        var plannings = query.IncludeAll
+            ? await _plannings.GetAll(cancellationToken)
+            : await _plannings.GetByEventId(events.Select(e => e.Id).ToArray(), cancellationToken);
 
         var countByEventId = plannings
             .GroupBy(r => r.EventId)

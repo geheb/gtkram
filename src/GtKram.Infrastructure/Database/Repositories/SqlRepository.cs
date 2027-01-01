@@ -1,7 +1,7 @@
 using Dapper;
 using GtKram.Application.Services;
 using GtKram.Infrastructure.Database.Models;
-using System.Reflection;
+using System.Text;
 using System.Text.Json;
 
 namespace GtKram.Infrastructure.Database.Repositories;
@@ -10,8 +10,6 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
     where TEntity : JsonEntity<TValue>
     where TValue : new()
 {
-    private static readonly string _table;
-
     private const string _setVersionUpdatedDataFields = $"""
         "{nameof(JsonEntity<>.Version)}" = "{nameof(JsonEntity<>.Version)}" + 1,
         "{nameof(JsonEntity<>.Updated)}" = @_{nameof(JsonEntity<>.Updated)},
@@ -42,19 +40,14 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
 
     private readonly TimeProvider _timeProvider;
     private readonly ISqlContext _dbContext;
-
-    public string Table => _table;
-
-    static SqlRepository()
-    {
-        var attribute = typeof(TEntity).GetCustomAttribute<JsonTableAttribute>()!;
-        _table = $"\"{attribute.Schema}\".\"{attribute.Name}\"";
-    }
+    private readonly string _table;
 
     public SqlRepository(
+        EntityTable<TEntity, TValue> table,
         TimeProvider timeProvider,
         ISqlContext dbContext)
     {
+        _table = table.Name;
         _timeProvider = timeProvider;
         _dbContext = dbContext;
     }
@@ -88,7 +81,7 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
     {
         using var data = JsonSerializer.SerializeToDocument(entity.Value);
 
-        var query = BuildQuery(sql);
+        var query = BuildQuery(sql)!;
 
         values[$"@_{nameof(JsonEntity<>.Id)}"] = entity.Id == default ? Guid.CreateVersion7() : entity.Id;
         if (entity.Created == default)
@@ -114,7 +107,7 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
     {
         values[$"@_{nameof(JsonEntity<>.Updated)}"] = _timeProvider.GetUtcNow();
 
-        var query = BuildQuery(sql);
+        var query = BuildQuery(sql)!;
 
         var connection = await _dbContext.GetConnection(cancellationToken);
         var result = await connection.ExecuteScalarAsync(query, values, _dbContext.Transaction);
@@ -135,7 +128,7 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
     {
         var connection = await _dbContext.GetConnection(cancellationToken);
 
-        var query = BuildSelectTableQuery(0, $""" "{nameof(JsonEntity<>.Id)}"=@id """);
+        var query = BuildSelectTableQuery(0, $""" "{nameof(JsonEntity<>.Id)}"=@id """, null);
         var entity = await connection.QueryFirstOrDefaultAsync<TEntity>(query, new { id }, _dbContext.Transaction);
 
         return entity is null ? null : Deserialize(entity);
@@ -148,7 +141,7 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         var connection = await _dbContext.GetConnection(cancellationToken);
         var result = new List<TEntity>(ids.Count);
 
-        var query = BuildSelectTableQuery(0, $""" ("{nameof(JsonEntity<>.Id)}")::uuid = ANY(@ids) """);
+        var query = BuildSelectTableQuery(0, $""" ("{nameof(JsonEntity<>.Id)}")::uuid = ANY(@ids) """, null);
 
         foreach (var chunk in ids.Chunk(100))
         {
@@ -163,7 +156,7 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
     {
         var connection = await _dbContext.GetConnection(cancellationToken);
 
-        var query = BuildSelectTableQuery(0, null);
+        var query = BuildSelectTableQuery(0, null, null);
         var entities = await connection.QueryAsync<TEntity>(query, _dbContext.Transaction);
 
         return [.. entities.Select(Deserialize)];
@@ -171,15 +164,29 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
 
     public async Task<TEntity[]> SelectBy(
         int limit,
-        string whereCondition,
+        string? whereCondition,
         object? whereValues,
+        string? orderBy,
         CancellationToken cancellationToken)
     {
         var connection = await _dbContext.GetConnection(cancellationToken);
 
-        var sql = BuildSelectTableQuery(limit, BuildQuery(whereCondition));
+        var query = BuildSelectTableQuery(limit, BuildQuery(whereCondition), BuildQuery(orderBy));
 
-        var entities = await connection.QueryAsync<TEntity>(sql, whereValues, _dbContext.Transaction);
+        var entities = await connection.QueryAsync<TEntity>(query, whereValues, _dbContext.Transaction);
+        return [.. entities.Select(Deserialize)];
+    }
+
+    public async Task<TEntity[]> Select(
+        string sql,
+        object? values,
+        CancellationToken cancellationToken)
+    {
+        var connection = await _dbContext.GetConnection(cancellationToken);
+
+        var query = BuildQuery(sql)!;
+
+        var entities = await connection.QueryAsync<TEntity>(query, values, _dbContext.Transaction);
         return [.. entities.Select(Deserialize)];
     }
 
@@ -187,7 +194,7 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
     {
         var connection = await _dbContext.GetConnection(cancellationToken);
 
-        var query = BuildQuery(sql);
+        var query = BuildQuery(sql)!;
 
         var result = await connection.QueryAsync<T>(query, values, _dbContext.Transaction);
         return [.. result];
@@ -229,8 +236,8 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         return await connection.ExecuteScalarAsync<int?>(sql, whereValues, _dbContext.Transaction) ?? default;
     }
 
-    private static string BuildQuery(string sql) =>
-        sql
+    private string? BuildQuery(string? sql) =>
+        sql?
         .Replace("$table", _table)
         .Replace("$id_field", $"\"{nameof(JsonEntity<>.Id)}\"")
         .Replace("$id_param", $"@_{nameof(JsonEntity<>.Id)}")
@@ -258,7 +265,7 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         return entity;
     }
 
-    private static string BuildInsertTableQuery() =>
+    private string BuildInsertTableQuery() =>
         $"""
         INSERT INTO {_table} (
             {_insertFields}
@@ -268,7 +275,7 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         );
         """;
 
-    private static string BuildUpdateTableQuery()
+    private string BuildUpdateTableQuery()
     {
         const string where = $""" 
             "{nameof(JsonEntity<>.Id)}" = @_{nameof(JsonEntity<>.Id)}
@@ -277,29 +284,28 @@ internal sealed class SqlRepository<TEntity, TValue> : ISqlRepository<TEntity, T
         return $"UPDATE {_table} SET {_setVersionUpdatedDataFields} WHERE {where};";
     }
 
-    private static string BuildSelectTableQuery(int limit, string? where)
+    private string BuildSelectTableQuery(int limit, string? where, string? order)
     {
-        const string columns = $"""
-            "{nameof(JsonEntity<>.Id)}",
-            "{nameof(JsonEntity<>.Created)}",
-            "{nameof(JsonEntity<>.Updated)}",
-            "{nameof(JsonEntity<>.Version)}",
-            "{nameof(JsonEntity<>.Data)}"
-            """;
-
-        if (where is null)
+        var query = new StringBuilder($"SELECT * FROM {_table}");
+        if (where is not null)
         {
-            return limit > 0
-                ? $"SELECT {columns} FROM {_table} LIMIT {limit};"
-                : $"SELECT {columns} FROM {_table};";
+            query.Append($" WHERE {where}");
         }
 
-        return limit > 0
-            ? $"SELECT {columns} FROM {_table} WHERE {where} LIMIT {limit};"
-            : $"SELECT {columns} FROM {_table} WHERE {where};";
+        if (order is not null)
+        {
+            query.Append($" ORDER BY {order}");
+        }
+
+        if (limit > 0)
+        {
+            query.Append($" LIMIT {limit}");
+        }
+
+        return query.ToString();
     }
 
-    private static string BuildCountTableQuery(string? where)
+    private string BuildCountTableQuery(string? where)
     {
         if (where is null)
         {

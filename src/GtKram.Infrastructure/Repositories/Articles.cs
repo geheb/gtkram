@@ -147,7 +147,7 @@ internal sealed class Articles : IArticles
             ($data_field->>'{nameof(ArticleValues.LabelNumber)}')::int = @label_number
             """;
 
-        var entities = await _repository.SelectBy(0, query, values, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, values, null, cancellationToken);
         var entity = entities.FirstOrDefault();
         if (entity is null)
         {
@@ -163,7 +163,7 @@ internal sealed class Articles : IArticles
             ($data_field->>'{nameof(ArticleValues.SellerId)}')::uuid = @id
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { id }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { id }, null, cancellationToken);
         if (entities.Length == 0)
         {
             return [];
@@ -182,7 +182,7 @@ internal sealed class Articles : IArticles
 
         foreach (var chunk in ids.Chunk(100))
         {
-            var entities = await _repository.SelectBy(0, query, new { seller_ids = chunk }, cancellationToken);
+            var entities = await _repository.SelectBy(0, query, new { seller_ids = chunk }, null, cancellationToken);
             result.AddRange(entities.Select(e => e.MapToDomain()));
         }
 

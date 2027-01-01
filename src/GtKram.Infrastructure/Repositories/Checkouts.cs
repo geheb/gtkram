@@ -3,6 +3,7 @@ using GtKram.Application.Converter;
 using GtKram.Domain.Repositories;
 using GtKram.Infrastructure.Database.Models;
 using GtKram.Infrastructure.Database.Repositories;
+using Microsoft.Extensions.Logging;
 
 namespace GtKram.Infrastructure.Repositories;
 
@@ -12,10 +13,10 @@ internal sealed class Checkouts : ICheckouts
     private readonly string _articleTable;
     public Checkouts(
         ISqlRepository<Checkout, CheckoutValues> repository,
-        ISqlRepository<Article, ArticleValues> articleRepo)
+        EntityTable<Article, ArticleValues> articleTable)
     {
         _repository = repository;
-        _articleTable = articleRepo.Table;
+        _articleTable = articleTable.Name;
     }
 
     public async Task<ErrorOr<Guid>> Create(Guid eventId, Guid identityId, CancellationToken cancellationToken)
@@ -72,7 +73,7 @@ internal sealed class Checkouts : ICheckouts
             ($data_field->>'{nameof(CheckoutValues.EventId)}')::uuid = @event_id
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { event_id = id }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { event_id = id }, null, cancellationToken);
         if (entities.Length == 0)
         {
             return [];
@@ -83,6 +84,24 @@ internal sealed class Checkouts : ICheckouts
         return [.. entities.Select(e => e.MapToDomain(dc))];
     }
 
+    public async Task<Domain.Models.Checkout[]> GetByEventId(Guid[] ids, CancellationToken cancellationToken)
+    {
+        const string query = $"""
+            ($data_field->>'{nameof(CheckoutValues.EventId)}')::uuid = ANY(@event_ids)
+            """;
+        
+        var result = new List<Domain.Models.Checkout>(ids.Length);
+        var dc = new GermanDateTimeConverter();
+
+        foreach (var chunk in ids.Chunk(100))
+        {
+            var entities = await _repository.SelectBy(0, query, new { event_ids = chunk }, null, cancellationToken);
+            result.AddRange(entities.Select(e => e.MapToDomain(dc)));
+        }
+
+        return [.. result];
+    }
+
     public async Task<Domain.Models.Checkout[]> GetByEventIdAndUserId(Guid eventId, Guid identityId, CancellationToken cancellationToken)
     {
         const string query = $"""
@@ -90,7 +109,7 @@ internal sealed class Checkouts : ICheckouts
             ($data_field->>'{nameof(CheckoutValues.IdentityId)}')::uuid = @identity_id
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { event_id = eventId, identity_id = identityId }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { event_id = eventId, identity_id = identityId }, null, cancellationToken);
         if (entities.Length == 0)
         {
             return [];
@@ -99,6 +118,25 @@ internal sealed class Checkouts : ICheckouts
         var dc = new GermanDateTimeConverter();
 
         return [.. entities.Select(e => e.MapToDomain(dc))];
+    }
+
+    public async Task<Domain.Models.Checkout[]> GetByEventIdAndUserId(Guid[] eventIds, Guid identityId, CancellationToken cancellationToken)
+    {
+        const string query = $"""
+            ($data_field->>'{nameof(CheckoutValues.EventId)}')::uuid = ANY(@event_ids) AND
+            ($data_field->>'{nameof(CheckoutValues.IdentityId)}')::uuid = @identity_id
+            """;
+
+        var result = new List<Domain.Models.Checkout>(eventIds.Length);
+        var dc = new GermanDateTimeConverter();
+
+        foreach (var chunk in eventIds.Chunk(100))
+        {
+            var entities = await _repository.SelectBy(0, query, new { event_ids = chunk, identity_id = identityId }, null, cancellationToken);
+            result.AddRange(entities.Select(e => e.MapToDomain(dc)));
+        }
+
+        return [.. result];
     }
 
     public async Task<Domain.Models.Checkout[]> GetById(Guid[] ids, CancellationToken cancellationToken)
@@ -110,23 +148,6 @@ internal sealed class Checkouts : ICheckouts
         {
             return [];
         }
-
-        return [.. entities.Select(e => e.MapToDomain(dc))];
-    }
-
-    public async Task<Domain.Models.Checkout[]> GetByIdentityId(Guid id, CancellationToken cancellationToken)
-    {
-        const string query = $"""
-            ($data_field->>'{nameof(CheckoutValues.IdentityId)}')::uuid = @identity_id
-            """;
-
-        var entities = await _repository.SelectBy(0, query, new { identity_id = id }, cancellationToken);
-        if (entities.Length == 0)
-        {
-            return [];
-        }
-
-        var dc = new GermanDateTimeConverter();
 
         return [.. entities.Select(e => e.MapToDomain(dc))];
     }

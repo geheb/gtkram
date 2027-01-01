@@ -64,7 +64,7 @@ internal sealed class IdentityUserStore :
         const string query = $"""
             $data_field->>'{nameof(IdentityValues.NormalizedEmail)}'=@normalized_email
             """;
-        var entities = await _repository.SelectBy(0, query, new { normalized_email = normalizedEmail }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { normalized_email = normalizedEmail }, null, cancellationToken);
         return entities.Length == 1 ? entities[0] : default;
     }
 
@@ -79,7 +79,7 @@ internal sealed class IdentityUserStore :
             $data_field->>'{nameof(IdentityValues.NormalizedUserName)}'=@normalized_username
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { normalized_username = normalizedUserName }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { normalized_username = normalizedUserName }, null, cancellationToken);
         return entities.Length == 1 ? entities[0] : default;
     }
 
@@ -128,7 +128,7 @@ internal sealed class IdentityUserStore :
             $data_field->>'{nameof(IdentityValues.Disabled)}' IS NULL
             """;
 
-        var entities = await _repository.SelectBy(0, query, null, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, null, null, cancellationToken);
         if (entities.Length == 0)
         {
             return [];
@@ -267,7 +267,7 @@ internal sealed class IdentityUserStore :
             )
             """;
 
-        return await _repository.SelectBy(0, query, new { claim_value = roleName }, cancellationToken);
+        return await _repository.SelectBy(0, query, new { claim_value = roleName }, null, cancellationToken);
     }
 
     public Task SetAuthenticatorKeyAsync(Identity user, string key, CancellationToken cancellationToken)

@@ -66,6 +66,7 @@ public static class ServiceExtensions
 
         services.AddScoped<ISqlContext, PostgresDbContext>();
 
+        services.AddSingleton(typeof(EntityTable<,>));
         services.AddScoped(typeof(Database.Repositories.ISqlRepository<,>), typeof(Database.Repositories.SqlRepository<,>));
         services.AddScoped<EmailQueues>();
         services.AddScoped<IUsers, Users>();

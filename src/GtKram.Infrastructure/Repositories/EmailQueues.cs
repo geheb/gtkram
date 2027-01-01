@@ -41,7 +41,7 @@ internal sealed class EmailQueues
             $data_field->>'{nameof(EmailQueueValues.Sent)}' IS NULL
             """;
 
-        var entities = await _repository.SelectBy(count, query, null, cancellationToken);
+        var entities = await _repository.SelectBy(count, query, null, "$created_field", cancellationToken);
 
         return [.. entities.Select(e => e.MapToDomain())];
     }

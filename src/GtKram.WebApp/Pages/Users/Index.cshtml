@@ -32,6 +32,15 @@
                                 <div>Unbestätigt: @Model.UsersNotConfirmed</div>
                                 <div>Gesperrt: @Model.UsersLocked</div>
                             </div>
+                            <a href="@Url.PageLink(string.Empty)" class="dropdown-item">
+                                Alle anzeigen
+                            </a>
+                            <a href="@Url.PageLink(string.Empty, null, new { filter = 1 })" class="dropdown-item">
+                                Unbestätigte anzeigen
+                            </a>
+                            <a href="@Url.PageLink(string.Empty, null, new { filter = 2 })" class="dropdown-item">
+                                Gesperrte anzeigen
+                            </a>
                             <hr class="dropdown-divider" />
                             <a href="@createUrl" class="dropdown-item">Benutzer anlegen</a>
                         </div>

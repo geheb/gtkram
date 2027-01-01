@@ -79,7 +79,7 @@ internal sealed class CheckoutHandler :
             usersNameById = users.ToDictionary(u => u.Id, u => u.Name);
         }
 
-        var result = new List<CheckoutWithTotals>();
+        var result = new List<CheckoutWithTotals>(checkouts.Length);
 
         foreach (var checkout in checkouts)
         {
@@ -93,7 +93,10 @@ internal sealed class CheckoutHandler :
 
     public async ValueTask<EventWithCheckoutTotals[]> Handle(GetEventWithCheckoutTotalsQuery query, CancellationToken cancellationToken)
     {
-        var events = await _events.GetAll(cancellationToken);
+        var events = query.IncludeAll
+            ? await _events.GetAll(cancellationToken)
+            : await _events.GetLatest(cancellationToken);
+
         if (events.Length == 0)
         {
             return [];
@@ -101,7 +104,10 @@ internal sealed class CheckoutHandler :
 
         Dictionary<Guid, Domain.Models.Checkout[]> checkoutsByEventId;
         {
-            var checkouts = await _checkouts.GetAll(cancellationToken);
+            var checkouts = query.IncludeAll
+                ? await _checkouts.GetAll(cancellationToken)
+                : await _checkouts.GetByEventId(events.Select(e => e.Id).ToArray(), cancellationToken);
+
             checkoutsByEventId = checkouts.GroupBy(b => b.EventId).ToDictionary(b => b.Key, b => b.ToArray());
         }
 
@@ -364,7 +370,10 @@ internal sealed class CheckoutHandler :
             return [];
         }
 
-        var sellers = await _sellers.GetByIdentityId(currentUserId.Value, cancellationToken);
+        var sellers = query.IncludeAll
+            ? await _sellers.GetByIdentityId(currentUserId.Value, cancellationToken)
+            : await _sellers.GetLatestByIdentityId(currentUserId.Value, cancellationToken);
+
         sellers = sellers.Where(s => s.CanCheckout).ToArray();
         if (sellers.Length == 0)
         {
@@ -388,11 +397,11 @@ internal sealed class CheckoutHandler :
 
         Dictionary<Guid, int> checkoutsByEventId;
         {
-            var userCheckouts = await _checkouts.GetByIdentityId(currentUserId.Value, cancellationToken);
+            var userCheckouts = await _checkouts.GetByEventIdAndUserId(ids, currentUserId.Value, cancellationToken);
             checkoutsByEventId = userCheckouts.GroupBy(a => a.EventId).ToDictionary(a => a.Key, a => a.Count());
         }
 
-        var result = new List<EventWithCheckoutCount>();
+        var result = new List<EventWithCheckoutCount>(events.Length);
         foreach (var @event in events.OrderByDescending(e => e.Start))
         {
             if (!checkoutsByEventId.TryGetValue(@event.Id, out var count))
@@ -431,7 +440,7 @@ internal sealed class CheckoutHandler :
             return user.Errors;
         }
 
-        var result = new List<CheckoutWithTotals>();
+        var result = new List<CheckoutWithTotals>(checkouts.Length);
 
         foreach (var checkout in checkouts)
         {

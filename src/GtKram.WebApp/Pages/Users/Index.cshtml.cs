@@ -25,9 +25,17 @@ public sealed class IndexModel : PageModel
         _mediator = mediator;
     }
 
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    public async Task OnGetAsync(int filter, CancellationToken cancellationToken)
     {
-        Items = await _mediator.Send(new GetAllUsersQuery(), cancellationToken);
+        var items = await _mediator.Send(new GetAllUsersQuery(), cancellationToken);
+
+        Items = filter switch
+        {
+            1 => items.Where(u => !u.IsEmailConfirmed).ToArray(),
+            2 => items.Where(u => u.LockoutEndDate.HasValue).ToArray(),
+            _ => items
+        };
+
         UsersConfirmed = Items.Count(u => u.IsEmailConfirmed);
         UsersNotConfirmed = Items.Count(u => !u.IsEmailConfirmed);
         UsersLocked = Items.Count(u => u.LockoutEndDate.HasValue);

@@ -19,7 +19,7 @@ internal static class Mappings
             IsEmailConfirmed = entity.Value.IsEmailConfirmed,
             LastLoginDate = entity.Value.LastLogin is not null ? dc.ToLocal(entity.Value.LastLogin!.Value) : null,
             LockoutEndDate =
-                now < entity.Value.LockoutEnd
+                entity.Value.LockoutEnd > now
                 ? dc.ToLocal(entity.Value.LockoutEnd.Value)
                 : null,
             IsTwoFactorEnabled = entity.Value.Claims.Contains(UserClaims.TwoFactorClaim)

@@ -1,6 +1,5 @@
 using GtKram.Application.UseCases.Bazaar.Models;
 using GtKram.Application.UseCases.Bazaar.Queries;
-using GtKram.Application.UseCases.User.Extensions;
 using GtKram.Infrastructure.AspNetCore.Routing;
 using Mediator;
 using Microsoft.AspNetCore.Authorization;
@@ -20,8 +19,8 @@ public sealed class IndexModel : PageModel
         _mediator = mediator;
     }
 
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    public async Task OnGetAsync(bool includeAll, CancellationToken cancellationToken)
     {
-        Items = await _mediator.Send(new GetEventWithCheckoutCountByUserQuery(), cancellationToken);
+        Items = await _mediator.Send(new GetEventWithCheckoutCountByUserQuery(includeAll), cancellationToken);
     }
 }

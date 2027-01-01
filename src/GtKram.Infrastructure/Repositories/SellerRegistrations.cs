@@ -15,11 +15,11 @@ internal sealed class SellerRegistrations : ISellerRegistrations
     public SellerRegistrations(
         ILookupNormalizer lookupNormalizer,
         ISqlRepository<SellerRegistration, SellerRegistrationValues> repository,
-        ISqlRepository<Event, EventValues> eventRepo)
+        EntityTable<Event, EventValues> eventTable)
     {
         _lookupNormalizer = lookupNormalizer;
         _repository = repository;
-        _eventTable = eventRepo.Table;
+        _eventTable = eventTable.Name;
     }
 
     public async Task<ErrorOr<Guid>> Upsert(Domain.Models.SellerRegistration model, CancellationToken cancellationToken)
@@ -89,7 +89,7 @@ internal sealed class SellerRegistrations : ISellerRegistrations
             ($data_field->>'{nameof(SellerRegistrationValues.SellerId)}')::uuid = @seller_id
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { seller_id = id }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { seller_id = id }, null, cancellationToken);
 
         if (entities.Length == 0)
         {
@@ -108,7 +108,7 @@ internal sealed class SellerRegistrations : ISellerRegistrations
 
         var normalizedEmail = _lookupNormalizer.NormalizeEmail(email);
 
-        var entities = await _repository.SelectBy(0, query, new { event_id = eventId, normalized_email = normalizedEmail }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { event_id = eventId, normalized_email = normalizedEmail }, null, cancellationToken);
         var entity = entities.FirstOrDefault();
         if (entity is null)
         {
@@ -131,7 +131,7 @@ internal sealed class SellerRegistrations : ISellerRegistrations
             $data_field->>'{nameof(SellerRegistrationValues.IsAccepted)}' IS TRUE
             """;
 
-        var entities = await _repository.SelectBy(0, query, null, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, null, null, cancellationToken);
 
         return [.. entities.Select(e => e.MapToDomain())];
     }
@@ -142,7 +142,7 @@ internal sealed class SellerRegistrations : ISellerRegistrations
             ($data_field->>'{nameof(SellerRegistrationValues.EventId)}')::uuid = @event_id
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { event_id = id }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { event_id = id }, null, cancellationToken);
 
         if (entities.Length == 0)
         {
@@ -150,6 +150,23 @@ internal sealed class SellerRegistrations : ISellerRegistrations
         }
 
         return [.. entities.Select(e => e.MapToDomain())];
+    }
+
+    public async Task<Domain.Models.SellerRegistration[]> GetByEventId(Guid[] ids, CancellationToken cancellationToken)
+    {
+        var result = new List<Domain.Models.SellerRegistration>(ids.Length);
+
+        const string query = $"""
+            ($data_field->>'{nameof(SellerRegistrationValues.EventId)}')::uuid = ANY(@event_ids)
+            """;
+
+        foreach (var chunk in ids.Chunk(100))
+        {
+            var entities = await _repository.SelectBy(0, query, new { event_ids = chunk }, null, cancellationToken);
+            result.AddRange(entities.Select(e => e.MapToDomain()));
+        }
+
+        return [.. result];
     }
 
     public async Task<Domain.Models.SellerRegistration[]> GetBySellerId(Guid[] ids, CancellationToken cancellationToken)
@@ -162,7 +179,7 @@ internal sealed class SellerRegistrations : ISellerRegistrations
 
         foreach (var chunk in ids.Chunk(100))
         {
-            var entities = await _repository.SelectBy(0, query, new { seller_ids = chunk }, cancellationToken);
+            var entities = await _repository.SelectBy(0, query, new { seller_ids = chunk }, null, cancellationToken);
             result.AddRange(entities.Select(e => e.MapToDomain()));
         }
 

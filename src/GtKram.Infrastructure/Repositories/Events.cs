@@ -10,7 +10,8 @@ internal sealed class Events : IEvents
 {
     private readonly ISqlRepository<Event, EventValues> _repository;
 
-    public Events(ISqlRepository<Event, EventValues> repository)
+    public Events(
+        ISqlRepository<Event, EventValues> repository)
     {
         _repository = repository;
     }
@@ -53,9 +54,21 @@ internal sealed class Events : IEvents
         return [.. entities.Select(e => e.MapToDomain(dc))];
     }
 
+    public async Task<Domain.Models.Event[]> GetLatest(CancellationToken cancellationToken)
+    {
+        const string order = $"""
+            $data_field->>'{nameof(EventValues.Start)}' DESC
+            """;
+
+        var entities = await _repository.SelectBy(3, null, null, order, cancellationToken);
+
+        var dc = new GermanDateTimeConverter();
+        return [.. entities.Select(e => e.MapToDomain(dc))];
+    }
+
     public async Task<Domain.Models.Event[]> GetForArticleReminder(DateTimeOffset now, CancellationToken cancellationToken)
     {
-        var query = $"""
+        const string query = $"""
             ($data_field->>'{nameof(EventValues.Start)}')::timestamptz > @now AND
             ($data_field->>'{nameof(EventValues.EditArticleEnd)}')::timestamptz > @now AND
             ($data_field->>'{nameof(EventValues.EditArticleEnd)}')::timestamptz <= @now_plus_21_days
@@ -65,7 +78,9 @@ internal sealed class Events : IEvents
         {
             now = now.ToUniversalTime(),
             now_plus_21_days = now.AddDays(21).ToUniversalTime()
-        }, cancellationToken);
+        }, 
+        null, 
+        cancellationToken);
 
         var dc = new GermanDateTimeConverter();
         return [.. entities.Select(e => e.MapToDomain(dc))];

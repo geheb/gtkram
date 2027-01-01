@@ -22,9 +22,9 @@ public sealed class IndexModel : PageModel
         _mediator = mediator;
     }
 
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    public async Task OnGetAsync(bool includeAll, CancellationToken cancellationToken)
     {
-        Items = await _mediator.Send(new GetEventsWithRegistrationCountQuery(), cancellationToken);
+        Items = await _mediator.Send(new GetEventsWithRegistrationCountQuery(includeAll), cancellationToken);
     }
 
     public async Task<IActionResult> OnPostDeleteAsync(Guid id, CancellationToken cancellationToken)

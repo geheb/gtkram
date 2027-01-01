@@ -9,10 +9,13 @@ namespace GtKram.Infrastructure.Repositories;
 internal sealed class Sellers : ISellers
 {
     private readonly ISqlRepository<Seller, SellerValues> _repository;
+    private readonly string _eventTable;
 
     public Sellers(
-        ISqlRepository<Seller, SellerValues> repository)
+        ISqlRepository<Seller, SellerValues> repository,
+        EntityTable<Event, EventValues> eventTable)
     {
+        _eventTable = eventTable.Name;
         _repository = repository;
     }
 
@@ -93,7 +96,7 @@ internal sealed class Sellers : ISellers
             ($data_field->>'{nameof(SellerValues.EventId)}')::uuid = @event_id
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { event_id = id }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { event_id = id }, null, cancellationToken);
         if (entities.Length == 0)
         {
             return [];
@@ -109,7 +112,28 @@ internal sealed class Sellers : ISellers
             ($data_field->>'{nameof(SellerValues.IdentityId)}')::uuid = @identity_id
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { identity_id = id }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { identity_id = id }, null, cancellationToken);
+        if (entities.Length == 0)
+        {
+            return [];
+        }
+
+        var dc = new GermanDateTimeConverter();
+        return entities.Select(e => e.MapToDomain(dc)).ToArray();
+    }
+
+    public async Task<Domain.Models.Seller[]> GetLatestByIdentityId(Guid id, CancellationToken cancellationToken)
+    {
+        var query = $"""
+            SELECT s.* FROM $table s
+            JOIN {_eventTable} e ON e.$id_field = (s.$data_field->>'{nameof(SellerValues.EventId)}')::uuid
+            WHERE
+            (s.$data_field->>'{nameof(SellerValues.IdentityId)}')::uuid = @identity_id
+            ORDER BY e.$data_field->>'{nameof(EventValues.Start)}' DESC
+            LIMIT 3;
+            """;
+
+        var entities = await _repository.Select(query, new { identity_id = id }, cancellationToken);
         if (entities.Length == 0)
         {
             return [];
@@ -126,7 +150,7 @@ internal sealed class Sellers : ISellers
             ($data_field->>'{nameof(SellerValues.EventId)}')::uuid = @event_id
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { identity_id = identityId, event_id = eventId }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { identity_id = identityId, event_id = eventId }, null, cancellationToken);
         var entity = entities.FirstOrDefault();
         if (entity is null)
         {
@@ -239,7 +263,7 @@ internal sealed class Sellers : ISellers
             ($data_field->>'{nameof(SellerValues.SellerNumber)}')::int = @seller_number
             """;
 
-        var entities = await _repository.SelectBy(0, query, new { event_id = eventId, seller_number = sellerNumber }, cancellationToken);
+        var entities = await _repository.SelectBy(0, query, new { event_id = eventId, seller_number = sellerNumber }, null, cancellationToken);
         var entity = entities.FirstOrDefault();
 
         if (entity is null)

@@ -414,7 +414,10 @@ internal sealed class SellerHandler :
             return [];
         }
 
-        var sellers = await _sellers.GetByIdentityId(currentUserId.Value, cancellationToken);
+        var sellers = query.IncludeAll
+            ? await _sellers.GetByIdentityId(currentUserId.Value, cancellationToken)
+            : await _sellers.GetLatestByIdentityId(currentUserId.Value, cancellationToken);
+
         if (sellers.Length == 0)
         {
             return [];

@@ -21,8 +21,8 @@ public sealed class IndexModel : PageModel
         _mediator = mediator;
     }
 
-    public async Task OnGetAsync(CancellationToken cancellationToken)
+    public async Task OnGetAsync(bool includeAll, CancellationToken cancellationToken)
     {
-        Items = await _mediator.Send(new GetEventsWithSellerAndArticleCountByUserQuery(), cancellationToken);
+        Items = await _mediator.Send(new GetEventsWithSellerAndArticleCountByUserQuery(includeAll), cancellationToken);
     }
 }
